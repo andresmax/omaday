@@ -49,12 +49,22 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            WheelScroll {
+                flickable: editorScroll.contentItem
+                stepHeight: 28
+            }
+
             ScrollView {
+                id: editorScroll
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width - 44, 680)
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                Component.onCompleted: {
+                    if (contentItem && contentItem.boundsBehavior !== undefined)
+                        contentItem.boundsBehavior = Flickable.StopAtBounds
+                }
 
                 TextArea {
                     id: editor

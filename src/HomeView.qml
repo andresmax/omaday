@@ -21,13 +21,23 @@ Item {
         spacing: 0
 
         ScrollView {
+            id: homeScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            Component.onCompleted: {
+                if (contentItem && contentItem.boundsBehavior !== undefined)
+                    contentItem.boundsBehavior = Flickable.StopAtBounds
+            }
 
             Item {
                 width: parent.width
                 implicitHeight: homeCol.implicitHeight + 96
+
+                WheelScroll {
+                    flickable: homeScroll.contentItem
+                    stepHeight: 32
+                }
 
                 ColumnLayout {
                     id: homeCol

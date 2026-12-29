@@ -325,13 +325,23 @@ Item {
 
         // Right scrollable settings page.
         ScrollView {
+            id: settingsScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            Component.onCompleted: {
+                if (contentItem && contentItem.boundsBehavior !== undefined)
+                    contentItem.boundsBehavior = Flickable.StopAtBounds
+            }
 
             Item {
                 width: parent.width
                 implicitHeight: pageCol.implicitHeight + 96
+
+                WheelScroll {
+                    flickable: settingsScroll.contentItem
+                    stepHeight: 32
+                }
 
                 ColumnLayout {
                     id: pageCol

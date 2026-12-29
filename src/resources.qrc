@@ -6,6 +6,7 @@
         <file alias="EditorPane.qml">EditorPane.qml</file>
         <file alias="CalendarPopup.qml">CalendarPopup.qml</file>
         <file alias="IconButton.qml">IconButton.qml</file>
+        <file alias="WheelScroll.qml">WheelScroll.qml</file>
         <file alias="LockView.qml">LockView.qml</file>
         <file alias="SettingsView.qml">SettingsView.qml</file>
         <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>

@@ -163,8 +163,14 @@ Item {
                 anchors.topMargin: 2
                 anchors.bottomMargin: 4
                 clip: true
+                boundsBehavior: Flickable.StopAtBounds
                 spacing: 2
                 model: backend.entries
+
+                WheelScroll {
+                    flickable: entryList
+                    stepHeight: 42
+                }
 
                 section.property: "monthLabel"
                 section.criteria: ViewSection.FullString
