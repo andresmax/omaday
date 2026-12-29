@@ -294,6 +294,17 @@ QString Backend::homeDateText() const {
     return QLocale().toString(QDate::currentDate(), "dddd, MMMM d");
 }
 
+QString Backend::homeWeekdayText() const {
+    return QLocale().toString(QDate::currentDate(), "dddd").toUpper();
+}
+
+QString Backend::homeMonthDayText() const {
+    QString text = QLocale().toString(QDate::currentDate(), "MMMM d");
+    if (!text.isEmpty())
+        text[0] = text[0].toUpper();
+    return text;
+}
+
 QString Backend::currentPrompt() const {
     const QStringList prompts = {
         tr("What stood out about today?"),
