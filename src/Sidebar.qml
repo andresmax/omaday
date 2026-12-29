@@ -36,7 +36,7 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // Top action row: quiet "Home" pill + "+ New entry" pill sharing one clean baseline.
+        // Top action row: "Home" and "New entry" pills with matching 11px Lucide icons beside each label.
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 12
@@ -47,7 +47,7 @@ Item {
 
             Rectangle {
                 objectName: "homeNavButton"
-                Layout.preferredWidth: homeNavLabel.implicitWidth + 24
+                Layout.preferredWidth: homeNavRow.implicitWidth + 22
                 Layout.preferredHeight: newEntryLabel.implicitHeight + 14
                 radius: Math.min(6, theme.radius)
                 color: backend.homeOpen
@@ -59,14 +59,36 @@ Item {
 
                 HoverHandler { id: homeNavHover }
 
-                Label {
-                    id: homeNavLabel
+                RowLayout {
+                    id: homeNavRow
                     anchors.centerIn: parent
-                    text: qsTr("Home")
-                    font.family: theme.monoFont
-                    font.pixelSize: theme.textSize
-                    font.weight: backend.homeOpen ? Font.Medium : Font.Normal
-                    color: (backend.homeOpen || homeNavHover.hovered) ? theme.foreground : root.mutedText
+                    spacing: 6
+
+                    ToolButton {
+                        Layout.preferredWidth: 11
+                        Layout.preferredHeight: 11
+                        padding: 0
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        enabled: false
+                        display: AbstractButton.IconOnly
+                        background: null
+                        icon.source: "qrc:/icons/home.svg"
+                        icon.width: 11
+                        icon.height: 11
+                        icon.color: (backend.homeOpen || homeNavHover.hovered) ? theme.foreground : root.mutedText
+                    }
+
+                    Label {
+                        id: homeNavLabel
+                        text: qsTr("Home")
+                        font.family: theme.monoFont
+                        font.pixelSize: theme.textSize
+                        font.weight: backend.homeOpen ? Font.Medium : Font.Normal
+                        color: (backend.homeOpen || homeNavHover.hovered) ? theme.foreground : root.mutedText
+                    }
                 }
 
                 MouseArea {
@@ -89,33 +111,34 @@ Item {
 
                 HoverHandler { id: newEntryHover }
 
-                ToolButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 12
-                    height: 12
-                    padding: 0
-                    topInset: 0
-                    bottomInset: 0
-                    leftInset: 0
-                    rightInset: 0
-                    enabled: false
-                    display: AbstractButton.IconOnly
-                    background: null
-                    icon.source: "qrc:/icons/plus.svg"
-                    icon.width: 11
-                    icon.height: 11
-                    icon.color: newEntryHover.hovered ? theme.foreground : root.mutedText
-                }
-
-                Label {
-                    id: newEntryLabel
+                RowLayout {
                     anchors.centerIn: parent
-                    text: qsTr("New entry")
-                    font.family: theme.monoFont
-                    font.pixelSize: theme.textSize
-                    color: theme.foreground
+                    spacing: 6
+
+                    ToolButton {
+                        Layout.preferredWidth: 11
+                        Layout.preferredHeight: 11
+                        padding: 0
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        enabled: false
+                        display: AbstractButton.IconOnly
+                        background: null
+                        icon.source: "qrc:/icons/plus.svg"
+                        icon.width: 11
+                        icon.height: 11
+                        icon.color: newEntryHover.hovered ? theme.foreground : root.mutedText
+                    }
+
+                    Label {
+                        id: newEntryLabel
+                        text: qsTr("New entry")
+                        font.family: theme.monoFont
+                        font.pixelSize: theme.textSize
+                        color: theme.foreground
+                    }
                 }
 
                 MouseArea {

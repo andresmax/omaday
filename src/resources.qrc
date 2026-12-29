@@ -17,6 +17,7 @@
         <file alias="icons/cloud-off.svg">icons/cloud-off.svg</file>
         <file alias="icons/cloud-sync.svg">icons/cloud-sync.svg</file>
         <file alias="icons/cloud-check.svg">icons/cloud-check.svg</file>
+        <file alias="icons/home.svg">icons/home.svg</file>
         <file alias="icons/lock.svg">icons/lock.svg</file>
         <file alias="icons/panel-left.svg">icons/panel-left.svg</file>
         <file alias="icons/plus.svg">icons/plus.svg</file>
