@@ -87,6 +87,7 @@ Item {
                         if (!root.syncingEditorText)
                             backend.updateCurrentBody(backend.extractRawText(editor.textDocument))
                     }
+                    Keys.onEscapePressed: editor.focus = false
                 }
             }
         }

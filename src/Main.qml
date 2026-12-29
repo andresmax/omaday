@@ -20,6 +20,7 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     property bool settingsOpen: false
+    readonly property bool typingInField: activeFocusItem !== null && activeFocusItem.hasOwnProperty("cursorPosition")
     readonly property color surfaceAlt: theme.light
         ? Qt.darker(theme.background, 1.03)
         : Qt.lighter(theme.background, 1.12)
@@ -38,6 +39,14 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+F"
         enabled: !backend.locked && !win.settingsOpen
+        onActivated: {
+            backend.sidebarVisible = true
+            sidebar.focusSearch()
+        }
+    }
+    Shortcut {
+        sequence: "/"
+        enabled: !backend.locked && !win.settingsOpen && !win.typingInField && !helpOverlay.opened
         onActivated: {
             backend.sidebarVisible = true
             sidebar.focusSearch()

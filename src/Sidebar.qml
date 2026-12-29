@@ -98,50 +98,102 @@ Item {
             }
         }
 
-        // Borderless search line.
-        RowLayout {
+        // Search bar with subtle background, Lucide icon, and "/" shortcut badge.
+        Rectangle {
             Layout.fillWidth: true
-            Layout.leftMargin: 14
-            Layout.rightMargin: 14
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
             Layout.bottomMargin: 8
-            spacing: 6
+            Layout.preferredHeight: newEntryLabel.implicitHeight + 14
+            radius: Math.min(6, theme.radius)
+            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.04 : 0.03)
+            border.width: 1
+            border.color: searchInput.activeFocus ? root.mutedText : root.borderSubtle
 
-            TextInput {
-                id: searchInput
-                objectName: "searchInput"
-                Layout.fillWidth: true
-                color: theme.foreground
-                selectionColor: theme.colors.selection
-                selectedTextColor: theme.foreground
-                font.family: theme.monoFont
-                font.pixelSize: theme.textSize
-                clip: true
-                text: backend.searchQuery
-                onTextChanged: backend.searchQuery = text
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 7
+                spacing: 8
 
-                Label {
-                    anchors.fill: parent
-                    verticalAlignment: Text.AlignVCenter
-                    text: qsTr("Search…")
-                    color: root.faintText
+                ToolButton {
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                    padding: 0
+                    topInset: 0
+                    bottomInset: 0
+                    leftInset: 0
+                    rightInset: 0
+                    enabled: false
+                    display: AbstractButton.IconOnly
+                    background: null
+                    icon.source: "qrc:/icons/search.svg"
+                    icon.width: 13
+                    icon.height: 13
+                    icon.color: searchInput.activeFocus ? theme.foreground : root.mutedText
+                }
+
+                TextInput {
+                    id: searchInput
+                    objectName: "searchInput"
+                    Layout.fillWidth: true
+                    color: theme.foreground
+                    selectionColor: theme.colors.selection
+                    selectedTextColor: theme.foreground
                     font.family: theme.monoFont
                     font.pixelSize: theme.textSize
-                    visible: searchInput.text.length === 0
-                }
-            }
+                    clip: true
+                    text: backend.searchQuery
+                    onTextChanged: backend.searchQuery = text
+                    Keys.onEscapePressed: {
+                        if (text.length > 0)
+                            backend.searchQuery = ""
+                        focus = false
+                    }
 
-            Label {
-                visible: searchInput.text.length > 0
-                text: "×"
-                color: clearHover.hovered ? theme.foreground : root.mutedText
-                font.family: theme.monoFont
-                font.pixelSize: theme.textSize + 1
-                padding: 2
-                HoverHandler { id: clearHover }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.searchQuery = ""
+                    Label {
+                        anchors.fill: parent
+                        verticalAlignment: Text.AlignVCenter
+                        text: qsTr("Search…")
+                        color: root.faintText
+                        font.family: theme.monoFont
+                        font.pixelSize: theme.textSize
+                        visible: searchInput.text.length === 0
+                    }
+                }
+
+                Rectangle {
+                    visible: searchInput.text.length === 0 && !searchInput.activeFocus
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 18
+                    radius: Math.min(4, Math.max(2, theme.radius))
+                    color: "transparent"
+                    border.width: 1
+                    border.color: root.borderSubtle
+
+                    Label {
+                        anchors.centerIn: parent
+                        text: "/"
+                        font.family: theme.monoFont
+                        font.pixelSize: theme.captionSize
+                        color: root.faintText
+                    }
+                }
+
+                Label {
+                    visible: searchInput.text.length > 0
+                    text: "×"
+                    color: clearHover.hovered ? theme.foreground : root.mutedText
+                    font.family: theme.monoFont
+                    font.pixelSize: theme.textSize + 1
+                    leftPadding: 4
+                    rightPadding: 2
+                    HoverHandler { id: clearHover }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.searchQuery = ""
+                    }
                 }
             }
         }
