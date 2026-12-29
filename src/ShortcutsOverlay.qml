@@ -14,10 +14,14 @@ Popup {
     required property color borderSubtle
     required property color mutedText
 
+    Overlay.modal: Rectangle {
+        color: Qt.rgba(0, 0, 0, theme.light ? 0.22 : 0.48)
+    }
+
     background: Rectangle {
         color: theme.background
         border.color: popup.borderSubtle
-        radius: theme.radius
+        radius: Math.min(6, theme.radius)
     }
 
     ColumnLayout {
@@ -27,9 +31,10 @@ Popup {
 
         Label {
             text: qsTr("Keyboard shortcuts")
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-            Layout.bottomMargin: 4
+            font.family: theme.monoFont
+            font.pixelSize: 13
+            font.weight: Font.Medium
+            Layout.bottomMargin: 6
         }
 
         Repeater {
@@ -50,16 +55,18 @@ Popup {
                 spacing: 24
 
                 Label {
-                    Layout.preferredWidth: 112
+                    Layout.preferredWidth: 118
                     text: modelData.keys
                     color: theme.accent
-                    font.bold: true
+                    font.family: theme.monoFont
                     font.pixelSize: 12
                 }
 
                 Label {
                     text: modelData.action
-                    font.pixelSize: 13
+                    color: popup.mutedText
+                    font.family: theme.monoFont
+                    font.pixelSize: 12
                 }
             }
         }

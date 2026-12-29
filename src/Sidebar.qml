@@ -168,11 +168,15 @@ Item {
                     id: rowItem
                     required property var modelData
                     readonly property bool isCurrent: modelData.id === backend.selectedEntryId
+                    property bool confirmingDelete: false
 
                     width: ListView.view.width
                     height: rowCol.implicitHeight + 14
 
-                    HoverHandler { id: rowHover }
+                    HoverHandler {
+                        id: rowHover
+                        onHoveredChanged: if (!hovered) rowItem.confirmingDelete = false
+                    }
 
                     // Subtle 2px vertical accent marker for the selected entry.
                     Rectangle {
@@ -182,6 +186,12 @@ Item {
                         width: 2
                         height: rowCol.implicitHeight
                         color: theme.accent
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.selectEntry(rowItem.modelData.id)
                     }
 
                     ColumnLayout {
@@ -198,7 +208,7 @@ Item {
                             spacing: 8
 
                             Label {
-                                text: modelData.dayNumber
+                                text: rowItem.modelData.dayNumber
                                 font.family: theme.monoFont
                                 font.pixelSize: 11
                                 color: rowItem.isCurrent ? root.mutedText : root.faintText
@@ -206,31 +216,53 @@ Item {
 
                             Label {
                                 Layout.fillWidth: true
-                                text: modelData.title !== "" ? modelData.title : qsTr("Untitled")
+                                text: rowItem.modelData.title !== "" ? rowItem.modelData.title : qsTr("Untitled")
                                 font.family: theme.monoFont
                                 font.pixelSize: 12
                                 color: rowItem.isCurrent ? theme.foreground
                                      : rowHover.hovered ? theme.foreground : root.mutedText
                                 elide: Text.ElideRight
                             }
+
+                            // In-place contextual delete on row hover (× -> delete?).
+                            Label {
+                                visible: rowHover.hovered || rowItem.confirmingDelete
+                                text: rowItem.confirmingDelete ? qsTr("delete?") : "×"
+                                font.family: theme.monoFont
+                                font.pixelSize: rowItem.confirmingDelete ? 10 : 12
+                                color: rowItem.confirmingDelete
+                                    ? theme.colors.red
+                                    : (rowDelHover.hovered ? theme.colors.red : root.faintText)
+                                leftPadding: 4
+                                rightPadding: 2
+
+                                HoverHandler { id: rowDelHover }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: function(mouse) {
+                                        mouse.accepted = true
+                                        if (rowItem.confirmingDelete) {
+                                            rowItem.confirmingDelete = false
+                                            backend.deleteEntry(rowItem.modelData.id)
+                                        } else {
+                                            rowItem.confirmingDelete = true
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         Label {
                             Layout.fillWidth: true
                             Layout.leftMargin: 22
-                            visible: modelData.preview !== ""
-                            text: modelData.preview
+                            visible: rowItem.modelData.preview !== ""
+                            text: rowItem.modelData.preview
                             font.family: theme.monoFont
                             font.pixelSize: 10
                             color: root.faintText
                             elide: Text.ElideRight
                         }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: backend.selectEntry(modelData.id)
                     }
                 }
             }

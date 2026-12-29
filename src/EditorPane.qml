@@ -12,10 +12,9 @@ Item {
     required property color mutedText
     required property color faintText
 
-    signal deleteRequested()
-
     property bool syncingEditorText: false
     property bool editingDate: false
+    property bool confirmingDelete: false
 
     function loadCurrentEntryIntoEditor() {
         syncingEditorText = true
@@ -24,6 +23,7 @@ Item {
         dateInput.text = backend.currentDateText
         timeInput.text = backend.currentTimeText
         editingDate = false
+        confirmingDelete = false
         syncingEditorText = false
     }
 
@@ -95,8 +95,8 @@ Item {
         }
 
         // Whisper-quiet bottom corner bar:
-        // Left: sidebar toggle · date/time · location · tags
-        // Right: delete (on hover) · word count
+        // Left: sidebar toggle · date/time · location · tags (hover expands × in place)
+        // Right: inline delete confirm (Ctrl+Shift+D) or word count
         RowLayout {
             id: footerBar
             Layout.fillWidth: true
@@ -105,8 +105,6 @@ Item {
             Layout.bottomMargin: 10
             Layout.preferredHeight: 24
             spacing: 12
-
-            HoverHandler { id: footerHover }
 
             // Minimal sidebar toggle.
             Label {
@@ -226,24 +224,61 @@ Item {
                 }
             }
 
-            // Plain inline tags (click any #tag to remove, type in borderless #tag input to add).
+            // Plain inline tags: hovering expands smoothly to the right to reveal × in place.
             RowLayout {
                 visible: backend.hasSelectedEntry
                 spacing: 8
 
                 Repeater {
                     model: backend.currentTags
-                    delegate: Label {
+                    delegate: Item {
+                        id: tagChip
                         required property string modelData
-                        text: "#" + modelData
-                        font.family: theme.monoFont
-                        font.pixelSize: 11
-                        color: tagItemHover.hovered ? theme.colors.red : root.mutedText
-                        HoverHandler { id: tagItemHover }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: backend.removeTagFromCurrent(modelData)
+
+                        implicitWidth: tagText.implicitWidth + removeSlot.width
+                        implicitHeight: footerBar.height
+
+                        HoverHandler { id: tagHover }
+
+                        Label {
+                            id: tagText
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "#" + tagChip.modelData
+                            font.family: theme.monoFont
+                            font.pixelSize: 11
+                            color: tagHover.hovered ? theme.foreground : root.mutedText
+                        }
+
+                        Item {
+                            id: removeSlot
+                            anchors.left: tagText.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: parent.height
+                            width: tagHover.hovered ? removeMark.implicitWidth + 6 : 0
+                            opacity: tagHover.hovered ? 1 : 0
+                            clip: true
+
+                            Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: 100 } }
+
+                            Label {
+                                id: removeMark
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "×"
+                                font.family: theme.monoFont
+                                font.pixelSize: 12
+                                color: removeMouse.containsMouse ? theme.colors.red : root.mutedText
+                            }
+
+                            MouseArea {
+                                id: removeMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: backend.removeTagFromCurrent(tagChip.modelData)
+                            }
                         }
                     }
                 }
@@ -283,7 +318,7 @@ Item {
 
             // Sync error (only if an error occurred).
             Label {
-                visible: backend.syncError !== ""
+                visible: backend.syncError !== "" && !root.confirmingDelete
                 text: backend.syncError
                 font.family: theme.monoFont
                 font.pixelSize: 11
@@ -292,25 +327,52 @@ Item {
                 Layout.maximumWidth: 260
             }
 
-            // Quiet delete action (fades in only when hovering the bottom bar).
-            Label {
-                objectName: "deleteEntryButton"
-                visible: backend.hasSelectedEntry && footerHover.hovered
-                text: qsTr("delete")
-                font.family: theme.monoFont
-                font.pixelSize: 11
-                color: delHover.hovered ? theme.colors.red : root.faintText
-                HoverHandler { id: delHover }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.deleteRequested()
+            // Quiet inline delete confirmation (triggered by Ctrl+Shift+D, never a modal).
+            RowLayout {
+                visible: root.confirmingDelete && backend.hasSelectedEntry
+                spacing: 10
+
+                Label {
+                    text: qsTr("delete entry?")
+                    font.family: theme.monoFont
+                    font.pixelSize: 11
+                    color: root.mutedText
+                }
+
+                Label {
+                    text: qsTr("yes")
+                    font.family: theme.monoFont
+                    font.pixelSize: 11
+                    color: confirmYesHover.hovered ? theme.colors.red : theme.foreground
+                    HoverHandler { id: confirmYesHover }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.confirmingDelete = false
+                            backend.deleteCurrentEntry()
+                        }
+                    }
+                }
+
+                Label {
+                    text: qsTr("cancel")
+                    font.family: theme.monoFont
+                    font.pixelSize: 11
+                    color: confirmNoHover.hovered ? theme.foreground : root.faintText
+                    HoverHandler { id: confirmNoHover }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.confirmingDelete = false
+                    }
                 }
             }
 
             // Word count in the bottom-right corner, like Omawrite.
             Label {
                 objectName: "wordCountLabel"
+                visible: !root.confirmingDelete
                 text: qsTr("%Ln Words", "", backend.currentWordCount)
                 font.family: theme.monoFont
                 font.pixelSize: 11

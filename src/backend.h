@@ -125,6 +125,7 @@ public:
     Q_INVOKABLE bool updateCurrentDateTime(const QString &dateStr, const QString &timeStr);
     Q_INVOKABLE void addTagToCurrent(const QString &tag);
     Q_INVOKABLE void removeTagFromCurrent(const QString &tag);
+    Q_INVOKABLE void deleteEntry(const QString &id);
     Q_INVOKABLE void deleteCurrentEntry();
     Q_INVOKABLE void flushPendingSave();
 

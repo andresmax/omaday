@@ -392,6 +392,21 @@ void Backend::removeTagFromCurrent(const QString &tag) {
     emit selectionChanged();
 }
 
+void Backend::deleteEntry(const QString &id) {
+    if (m_vault.isLocked() || id.isEmpty())
+        return;
+    if (id == m_selectedId) {
+        deleteCurrentEntry();
+        return;
+    }
+    QString err;
+    if (!m_vault.deleteEntry(id, &err)) {
+        setError(err);
+        return;
+    }
+    refreshEntries();
+}
+
 void Backend::deleteCurrentEntry() {
     if (m_vault.isLocked() || m_selectedId.isEmpty())
         return;

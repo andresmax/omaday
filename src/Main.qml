@@ -51,9 +51,18 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Down"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(1) }
     Shortcut { sequence: "Ctrl+L"; enabled: backend.encrypted && !backend.locked; onActivated: { win.settingsOpen = false; backend.lockVault() } }
     Shortcut { sequence: "Ctrl+Shift+S"; enabled: !backend.locked; onActivated: backend.syncNow() }
-    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && backend.hasSelectedEntry; onActivated: deleteDialog.open() }
+    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && backend.hasSelectedEntry; onActivated: editorPane.confirmingDelete = !editorPane.confirmingDelete }
     Shortcut { sequence: "Ctrl+,"; enabled: !backend.locked; onActivated: win.settingsOpen = !win.settingsOpen }
-    Shortcut { sequence: "Escape"; enabled: win.settingsOpen && !helpOverlay.opened; onActivated: win.settingsOpen = false }
+    Shortcut {
+        sequence: "Escape"
+        enabled: (win.settingsOpen || editorPane.confirmingDelete) && !helpOverlay.opened
+        onActivated: {
+            if (editorPane.confirmingDelete)
+                editorPane.confirmingDelete = false
+            else
+                win.settingsOpen = false
+        }
+    }
     Shortcut { sequence: "F1"; onActivated: helpOverlay.opened ? helpOverlay.close() : helpOverlay.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: helpOverlay.opened ? helpOverlay.close() : helpOverlay.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: { backend.flushPendingSave(); Qt.quit() } }
@@ -152,7 +161,6 @@ ApplicationWindow {
                             borderSubtle: win.borderSubtle
                             mutedText: win.mutedText
                             faintText: win.faintText
-                            onDeleteRequested: deleteDialog.open()
                         }
                     }
                 }
@@ -179,66 +187,5 @@ ApplicationWindow {
         rightToLeft: win.rightToLeft
         borderSubtle: win.borderSubtle
         mutedText: win.mutedText
-    }
-
-    Dialog {
-        id: deleteDialog
-        objectName: "deleteDialog"
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        title: qsTr("Delete entry?")
-        Material.roundedScale: theme.radius
-        background: Rectangle {
-            color: theme.background
-            border.color: win.borderSubtle
-            radius: theme.radius
-        }
-
-        ColumnLayout {
-            implicitWidth: 320
-            spacing: 12
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("This removes the entry from your journal. If sync is enabled, the deletion will also sync.")
-                wrapMode: Text.Wrap
-                color: win.mutedText
-                font.pixelSize: 13
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Item { Layout.fillWidth: true }
-
-                Button {
-                    text: qsTr("Cancel")
-                    flat: true
-                    Material.roundedScale: theme.radius
-                    onClicked: deleteDialog.reject()
-                }
-
-                Button {
-                    id: confirmDeleteBtn
-                    text: qsTr("Delete")
-                    Material.roundedScale: theme.radius
-                    Material.background: theme.colors.red
-                    onClicked: {
-                        deleteDialog.accept()
-                        backend.deleteCurrentEntry()
-                    }
-                    contentItem: Label {
-                        text: confirmDeleteBtn.text
-                        font: confirmDeleteBtn.font
-                        color: "white"
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-            }
-        }
     }
 }
