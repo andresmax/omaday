@@ -54,34 +54,33 @@ Item {
 
             HoverHandler { id: newEntryHover }
 
-            RowLayout {
+            ToolButton {
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                width: 12
+                height: 12
+                padding: 0
+                topInset: 0
+                bottomInset: 0
+                leftInset: 0
+                rightInset: 0
+                enabled: false
+                display: AbstractButton.IconOnly
+                background: null
+                icon.source: "qrc:/icons/plus.svg"
+                icon.width: 11
+                icon.height: 11
+                icon.color: newEntryHover.hovered ? theme.foreground : root.mutedText
+            }
+
+            Label {
+                id: newEntryLabel
                 anchors.centerIn: parent
-                spacing: 6
-
-                ToolButton {
-                    Layout.preferredWidth: 14
-                    Layout.preferredHeight: 14
-                    padding: 0
-                    topInset: 0
-                    bottomInset: 0
-                    leftInset: 0
-                    rightInset: 0
-                    enabled: false
-                    display: AbstractButton.IconOnly
-                    background: null
-                    icon.source: "qrc:/icons/plus.svg"
-                    icon.width: 13
-                    icon.height: 13
-                    icon.color: newEntryHover.hovered ? theme.foreground : root.mutedText
-                }
-
-                Label {
-                    id: newEntryLabel
-                    text: qsTr("New entry")
-                    font.family: theme.monoFont
-                    font.pixelSize: theme.textSize
-                    color: theme.foreground
-                }
+                text: qsTr("New entry")
+                font.family: theme.monoFont
+                font.pixelSize: theme.textSize
+                color: theme.foreground
             }
 
             MouseArea {
