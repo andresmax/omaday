@@ -36,85 +36,65 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // Subtle centered "+ New entry" button (borderless, soft hover fill).
-        Rectangle {
-            objectName: "newEntryButton"
+        // Top action row: quiet "Home" pill + "+ New entry" pill sharing one clean baseline.
+        RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 12
             Layout.rightMargin: 12
             Layout.topMargin: 14
-            Layout.bottomMargin: 6
-            Layout.preferredHeight: newEntryLabel.implicitHeight + 14
-            radius: Math.min(6, theme.radius)
-            color: newEntryHover.hovered
-                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
-                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.06 : 0.05)
+            Layout.bottomMargin: 8
+            spacing: 6
 
-            Behavior on color { ColorAnimation { duration: 100 } }
+            Rectangle {
+                objectName: "homeNavButton"
+                Layout.preferredWidth: homeNavLabel.implicitWidth + 24
+                Layout.preferredHeight: newEntryLabel.implicitHeight + 14
+                radius: Math.min(6, theme.radius)
+                color: backend.homeOpen
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
+                    : (homeNavHover.hovered
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.10 : 0.09)
+                        : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.06 : 0.05))
+                Behavior on color { ColorAnimation { duration: 100 } }
 
-            HoverHandler { id: newEntryHover }
+                HoverHandler { id: homeNavHover }
 
-            ToolButton {
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                width: 12
-                height: 12
-                padding: 0
-                topInset: 0
-                bottomInset: 0
-                leftInset: 0
-                rightInset: 0
-                enabled: false
-                display: AbstractButton.IconOnly
-                background: null
-                icon.source: "qrc:/icons/plus.svg"
-                icon.width: 11
-                icon.height: 11
-                icon.color: newEntryHover.hovered ? theme.foreground : root.mutedText
+                Label {
+                    id: homeNavLabel
+                    anchors.centerIn: parent
+                    text: qsTr("Home")
+                    font.family: theme.monoFont
+                    font.pixelSize: theme.textSize
+                    font.weight: backend.homeOpen ? Font.Medium : Font.Normal
+                    color: (backend.homeOpen || homeNavHover.hovered) ? theme.foreground : root.mutedText
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: backend.openHome()
+                }
             }
 
-            Label {
-                id: newEntryLabel
-                anchors.centerIn: parent
-                text: qsTr("New entry")
-                font.family: theme.monoFont
-                font.pixelSize: theme.textSize
-                color: theme.foreground
-            }
+            Rectangle {
+                objectName: "newEntryButton"
+                Layout.fillWidth: true
+                Layout.preferredHeight: newEntryLabel.implicitHeight + 14
+                radius: Math.min(6, theme.radius)
+                color: newEntryHover.hovered
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
+                    : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.06 : 0.05)
 
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: backend.newEntry()
-            }
-        }
+                Behavior on color { ColorAnimation { duration: 100 } }
 
-        // Top sidebar item: Home (daily prompt, On This Day, and archive memories).
-        Rectangle {
-            objectName: "homeNavButton"
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
-            Layout.bottomMargin: 6
-            Layout.preferredHeight: 30
-            radius: Math.min(6, theme.radius)
-            color: backend.homeOpen
-                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.07)
-                : (homeNavHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04) : "transparent")
-            Behavior on color { ColorAnimation { duration: 90 } }
-
-            HoverHandler { id: homeNavHover }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 8
+                HoverHandler { id: newEntryHover }
 
                 ToolButton {
-                    Layout.preferredWidth: 13
-                    Layout.preferredHeight: 13
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 12
+                    height: 12
                     padding: 0
                     topInset: 0
                     bottomInset: 0
@@ -123,28 +103,26 @@ Item {
                     enabled: false
                     display: AbstractButton.IconOnly
                     background: null
-                    icon.source: "qrc:/icons/home.svg"
-                    icon.width: 13
-                    icon.height: 13
-                    icon.color: backend.homeOpen || homeNavHover.hovered ? theme.foreground : root.mutedText
+                    icon.source: "qrc:/icons/plus.svg"
+                    icon.width: 11
+                    icon.height: 11
+                    icon.color: newEntryHover.hovered ? theme.foreground : root.mutedText
                 }
 
                 Label {
-                    Layout.fillWidth: true
-                    text: qsTr("Home")
+                    id: newEntryLabel
+                    anchors.centerIn: parent
+                    text: qsTr("New entry")
                     font.family: theme.monoFont
                     font.pixelSize: theme.textSize
-                    font.weight: backend.homeOpen ? Font.Medium : Font.Normal
-                    color: backend.homeOpen ? theme.foreground
-                         : homeNavHover.hovered ? theme.foreground : root.rowIdleText
-                    elide: Text.ElideRight
+                    color: theme.foreground
                 }
-            }
 
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: backend.openHome()
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: backend.newEntry()
+                }
             }
         }
 
