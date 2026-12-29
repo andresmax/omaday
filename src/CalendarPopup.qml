@@ -6,6 +6,7 @@ import QtQuick.Layouts
 // Minimalist monospace calendar popover anchored above the bottom-left date label.
 Popup {
     id: popup
+    width: 248
     focus: true
     padding: 12
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -68,18 +69,18 @@ Popup {
     }
 
     background: Rectangle {
-        color: theme.background
-        border.color: popup.borderSubtle
+        color: popup.surfaceAlt
+        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.16 : 0.14)
         radius: Math.min(6, theme.radius)
     }
 
-    ColumnLayout {
-        implicitWidth: 224
+    Column {
+        width: parent.width
         spacing: 8
 
         // Month navigation header.
         RowLayout {
-            Layout.fillWidth: true
+            width: parent.width
             spacing: 4
 
             Label {
@@ -128,7 +129,7 @@ Popup {
 
         // Weekday headings (Mon..Sun).
         Grid {
-            Layout.fillWidth: true
+            width: parent.width
             columns: 7
             rowSpacing: 2
             columnSpacing: 2
@@ -157,7 +158,7 @@ Popup {
 
         // Day grid.
         Grid {
-            Layout.fillWidth: true
+            width: parent.width
             columns: 7
             rowSpacing: 2
             columnSpacing: 2
@@ -203,8 +204,7 @@ Popup {
 
         // Quiet "today" shortcut link.
         RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: 2
+            width: parent.width
             Item { Layout.fillWidth: true }
             Label {
                 text: qsTr("today")

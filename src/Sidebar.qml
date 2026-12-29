@@ -8,6 +8,7 @@ import QtQuick.Shapes
 Item {
     id: root
 
+    required property color surfaceAlt
     required property color borderSubtle
     required property color mutedText
     required property color faintText
@@ -18,9 +19,9 @@ Item {
 
     function openEntryMenu(entryId, anchorItem, mx, my) {
         menuEntryId = entryId
-        var pt = anchorItem.mapToItem(root, mx, my)
-        entryMenu.x = Math.max(4, Math.min(pt.x, root.width - entryMenu.implicitWidth - 4))
-        entryMenu.y = Math.max(4, Math.min(pt.y, root.height - entryMenu.implicitHeight - 4))
+        const pt = anchorItem.mapToItem(root, mx, my)
+        entryMenu.x = Math.max(4, Math.min(pt.x, root.width - entryMenu.width - 4))
+        entryMenu.y = Math.max(4, Math.min(pt.y, root.height - entryMenu.height - 4))
         entryMenu.open()
     }
 
@@ -434,25 +435,26 @@ Item {
     Popup {
         id: entryMenu
         objectName: "entryContextMenu"
+        width: 132
         focus: true
         padding: 4
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: theme.background
-            border.color: root.borderSubtle
+            color: root.surfaceAlt
+            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.16 : 0.14)
             radius: Math.min(4, theme.radius)
         }
 
-        ColumnLayout {
-            implicitWidth: 120
+        Column {
+            width: parent.width
             spacing: 2
 
             Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 28
+                width: parent.width
+                height: 28
                 radius: Math.min(3, theme.radius)
                 color: delMenuHover.hovered
-                    ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.14)
+                    ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.16)
                     : "transparent"
 
                 HoverHandler { id: delMenuHover }
@@ -473,7 +475,7 @@ Item {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        var id = root.menuEntryId
+                        const id = root.menuEntryId
                         entryMenu.close()
                         if (id !== "")
                             backend.deleteEntry(id)

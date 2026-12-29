@@ -140,6 +140,7 @@ ApplicationWindow {
                             visible: backend.sidebarVisible
                             Layout.preferredWidth: 236
                             Layout.fillHeight: true
+                            surfaceAlt: win.surfaceAlt
                             borderSubtle: win.borderSubtle
                             mutedText: win.mutedText
                             faintText: win.faintText
