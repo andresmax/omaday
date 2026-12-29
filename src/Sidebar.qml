@@ -13,6 +13,16 @@ Item {
 
     signal settingsRequested()
 
+    property string menuEntryId: ""
+
+    function openEntryMenu(entryId, anchorItem, mx, my) {
+        menuEntryId = entryId
+        var pt = anchorItem.mapToItem(root, mx, my)
+        entryMenu.x = Math.max(4, Math.min(pt.x, root.width - entryMenu.implicitWidth - 4))
+        entryMenu.y = Math.max(4, Math.min(pt.y, root.height - entryMenu.implicitHeight - 4))
+        entryMenu.open()
+    }
+
     function focusSearch() {
         searchInput.forceActiveFocus()
         searchInput.selectAll()
@@ -168,15 +178,11 @@ Item {
                     id: rowItem
                     required property var modelData
                     readonly property bool isCurrent: modelData.id === backend.selectedEntryId
-                    property bool confirmingDelete: false
 
                     width: ListView.view.width
                     height: rowCol.implicitHeight + 14
 
-                    HoverHandler {
-                        id: rowHover
-                        onHoveredChanged: if (!hovered) rowItem.confirmingDelete = false
-                    }
+                    HoverHandler { id: rowHover }
 
                     // Subtle 2px vertical accent marker for the selected entry.
                     Rectangle {
@@ -190,8 +196,14 @@ Item {
 
                     MouseArea {
                         anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: backend.selectEntry(rowItem.modelData.id)
+                        onClicked: function(mouse) {
+                            if (mouse.button === Qt.RightButton)
+                                root.openEntryMenu(rowItem.modelData.id, rowItem, mouse.x, mouse.y)
+                            else
+                                backend.selectEntry(rowItem.modelData.id)
+                        }
                     }
 
                     ColumnLayout {
@@ -222,34 +234,6 @@ Item {
                                 color: rowItem.isCurrent ? theme.foreground
                                      : rowHover.hovered ? theme.foreground : root.mutedText
                                 elide: Text.ElideRight
-                            }
-
-                            // In-place contextual delete on row hover (× -> delete?).
-                            Label {
-                                visible: rowHover.hovered || rowItem.confirmingDelete
-                                text: rowItem.confirmingDelete ? qsTr("delete?") : "×"
-                                font.family: theme.monoFont
-                                font.pixelSize: rowItem.confirmingDelete ? 10 : 12
-                                color: rowItem.confirmingDelete
-                                    ? theme.colors.red
-                                    : (rowDelHover.hovered ? theme.colors.red : root.faintText)
-                                leftPadding: 4
-                                rightPadding: 2
-
-                                HoverHandler { id: rowDelHover }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: function(mouse) {
-                                        mouse.accepted = true
-                                        if (rowItem.confirmingDelete) {
-                                            rowItem.confirmingDelete = false
-                                            backend.deleteEntry(rowItem.modelData.id)
-                                        } else {
-                                            rowItem.confirmingDelete = true
-                                        }
-                                    }
-                                }
                             }
                         }
 
@@ -353,6 +337,59 @@ Item {
                 font.family: theme.monoFont
                 font.pixelSize: 11
                 color: root.faintText
+            }
+        }
+    }
+
+    // Right-click context menu on sidebar entries (matching max.notes).
+    Popup {
+        id: entryMenu
+        objectName: "entryContextMenu"
+        focus: true
+        padding: 4
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: theme.background
+            border.color: root.borderSubtle
+            radius: Math.min(4, theme.radius)
+        }
+
+        ColumnLayout {
+            implicitWidth: 120
+            spacing: 2
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 28
+                radius: Math.min(3, theme.radius)
+                color: delMenuHover.hovered
+                    ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.14)
+                    : "transparent"
+
+                HoverHandler { id: delMenuHover }
+
+                Label {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Delete")
+                    font.family: theme.monoFont
+                    font.pixelSize: 12
+                    color: delMenuHover.hovered ? theme.colors.red : theme.foreground
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        var id = root.menuEntryId
+                        entryMenu.close()
+                        if (id !== "")
+                            backend.deleteEntry(id)
+                    }
+                }
             }
         }
     }

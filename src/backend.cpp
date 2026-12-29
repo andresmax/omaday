@@ -346,6 +346,22 @@ void Backend::updateCurrentLocation(const QString &location) {
     scheduleSave();
 }
 
+bool Backend::updateCurrentDate(int year, int month, int day) {
+    if (m_vault.isLocked() || m_selectedId.isEmpty())
+        return false;
+    const QDate date(year, month, day);
+    if (!date.isValid())
+        return false;
+    const QTime keepTime = m_current.created.isValid()
+        ? m_current.created.toLocalTime().time()
+        : QTime::currentTime();
+    m_current.created = QDateTime(date, keepTime);
+    m_dirty = true;
+    commitCurrentSave();
+    emit selectionChanged();
+    return true;
+}
+
 bool Backend::updateCurrentDateTime(const QString &dateStr, const QString &timeStr) {
     if (m_vault.isLocked() || m_selectedId.isEmpty())
         return false;

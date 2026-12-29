@@ -26,6 +26,7 @@
   "Could not change passphrase. Check your current passphrase.": "Kunne ikke ændre adgangskode. Tjek din nuværende adgangskode.",
   "Credentials cleared.": "Legitimationsoplysninger ryddet.",
   "Current passphrase": "Nuværende adgangskode",
+  "Delete": "Slet",
   "Delete entry": "Slet indlæg",
   "Disable encryption": "Deaktiver kryptering",
   "Enabled": "Aktiveret",
@@ -75,14 +76,12 @@
   "cancel": "annuller",
   "cloud": "sky",
   "delete entry?": "slet indlæg?",
-  "delete?": "slet?",
-  "location": "sted",
   "lock": "lås",
-  "ok": "ok",
   "saved in keyring — enter to replace": "gemt i nøglering — indtast for at erstatte",
   "settings": "indstillinger",
   "sync": "synk",
   "syncing": "synkroniserer",
+  "today": "i dag",
   "yes": "ja",
   "← back": "← tilbage"
 }

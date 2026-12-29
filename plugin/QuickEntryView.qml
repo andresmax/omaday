@@ -70,10 +70,6 @@ Item {
       cmd.push("--tags")
       cmd.push(tagsInput.text.trim())
     }
-    if (locationInput.text.trim() !== "") {
-      cmd.push("--location")
-      cmd.push(locationInput.text.trim())
-    }
     if (root.forceNewEntry)
       cmd.push("--new")
 
@@ -399,7 +395,7 @@ Item {
     }
   }
 
-  // Quiet bottom strip: borderless location & #tags on left, mode & save on right.
+  // Quiet bottom strip: borderless #tags on left, mode & save on right.
   Item {
     id: bottomBar
     visible: !root.locked
@@ -408,57 +404,29 @@ Item {
     anchors.bottom: parent.bottom
     height: Style.space(22)
 
-    Row {
+    TextInput {
+      id: tagsInput
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(12)
+      width: Math.max(Style.space(64), Math.min(Style.space(220), contentWidth + Style.space(8)))
+      height: bottomBar.height
+      verticalAlignment: Text.AlignVCenter
+      color: activeFocus ? root.fg : root.muted
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+      clip: true
+      Keys.onReturnPressed: root.submitQuickEntry()
+      Keys.onEscapePressed: root.closeRequested()
 
-      TextInput {
-        id: locationInput
-        width: Math.max(Style.space(58), Math.min(Style.space(120), contentWidth + Style.space(6)))
-        height: bottomBar.height
+      Text {
+        anchors.fill: parent
         verticalAlignment: Text.AlignVCenter
-        color: activeFocus ? root.fg : root.muted
+        textFormat: Text.PlainText
+        text: root.strings.t("placeholder.tags")
+        color: root.faint
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
-        clip: true
-        Keys.onReturnPressed: entryInput.forceActiveFocus()
-        Keys.onEscapePressed: root.closeRequested()
-
-        Text {
-          anchors.fill: parent
-          verticalAlignment: Text.AlignVCenter
-          textFormat: Text.PlainText
-          text: root.strings.t("placeholder.location")
-          color: root.faint
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          visible: locationInput.text.length === 0
-        }
-      }
-
-      TextInput {
-        id: tagsInput
-        width: Math.max(Style.space(48), Math.min(Style.space(130), contentWidth + Style.space(6)))
-        height: bottomBar.height
-        verticalAlignment: Text.AlignVCenter
-        color: activeFocus ? root.fg : root.muted
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-        clip: true
-        Keys.onReturnPressed: root.submitQuickEntry()
-        Keys.onEscapePressed: root.closeRequested()
-
-        Text {
-          anchors.fill: parent
-          verticalAlignment: Text.AlignVCenter
-          textFormat: Text.PlainText
-          text: root.strings.t("placeholder.tags")
-          color: root.faint
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          visible: tagsInput.text.length === 0
-        }
+        visible: tagsInput.text.length === 0
       }
     }
 

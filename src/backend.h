@@ -122,6 +122,7 @@ public:
     Q_INVOKABLE void selectRelative(int delta);
     Q_INVOKABLE void updateCurrentBody(const QString &rawText);
     Q_INVOKABLE void updateCurrentLocation(const QString &location);
+    Q_INVOKABLE bool updateCurrentDate(int year, int month, int day);
     Q_INVOKABLE bool updateCurrentDateTime(const QString &dateStr, const QString &timeStr);
     Q_INVOKABLE void addTagToCurrent(const QString &tag);
     Q_INVOKABLE void removeTagFromCurrent(const QString &tag);

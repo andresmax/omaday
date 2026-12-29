@@ -158,6 +158,7 @@ ApplicationWindow {
                             objectName: "editorPane"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            surfaceAlt: win.surfaceAlt
                             borderSubtle: win.borderSubtle
                             mutedText: win.mutedText
                             faintText: win.faintText

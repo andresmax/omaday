@@ -4,25 +4,21 @@ import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // Omawrite-style distraction-free canvas: pure writing space with quiet
-// date, location, tags, and word count tucked into the bottom corners.
+// date (calendar picker), tags, and word count tucked into the bottom corners.
 Item {
     id: root
 
+    required property color surfaceAlt
     required property color borderSubtle
     required property color mutedText
     required property color faintText
 
     property bool syncingEditorText: false
-    property bool editingDate: false
     property bool confirmingDelete: false
 
     function loadCurrentEntryIntoEditor() {
         syncingEditorText = true
         editor.text = backend.hasSelectedEntry ? backend.currentBody : ""
-        locationField.text = backend.hasSelectedEntry ? backend.currentLocation : ""
-        dateInput.text = backend.currentDateText
-        timeInput.text = backend.currentTimeText
-        editingDate = false
         confirmingDelete = false
         syncingEditorText = false
     }
@@ -95,7 +91,7 @@ Item {
         }
 
         // Whisper-quiet bottom corner bar:
-        // Left: sidebar toggle · date/time · location · tags (hover expands × in place)
+        // Left: sidebar toggle · date (click opens calendar) · tags (hover expands × in place)
         // Right: inline delete confirm (Ctrl+Shift+D) or word count
         RowLayout {
             id: footerBar
@@ -121,106 +117,47 @@ Item {
                 }
             }
 
-            // Date & time (click to edit inline, no box).
+            // Date only — clicking opens the calendar popover right above it.
             Label {
-                visible: backend.hasSelectedEntry && !root.editingDate
+                id: dateLabel
+                objectName: "dateLabel"
+                visible: backend.hasSelectedEntry
                 text: {
                     void translator.language
                     var d = backend.currentCreated
                     if (!d || isNaN(d.getTime()))
                         return ""
-                    return d.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + " " + Qt.formatTime(d, "HH:mm")
+                    return d.toLocaleDateString(Qt.locale(), "MMM d, yyyy")
                 }
                 font.family: theme.monoFont
                 font.pixelSize: 11
-                color: dateHover.hovered ? theme.foreground : root.faintText
+                color: (dateHover.hovered || calendarPopup.opened) ? theme.foreground : root.faintText
 
                 HoverHandler { id: dateHover }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        dateInput.text = backend.currentDateText
-                        timeInput.text = backend.currentTimeText
-                        root.editingDate = true
-                        dateInput.forceActiveFocus()
+                        if (calendarPopup.opened)
+                            calendarPopup.close()
+                        else
+                            calendarPopup.openForDate(backend.currentCreated)
                     }
                 }
-            }
 
-            RowLayout {
-                visible: backend.hasSelectedEntry && root.editingDate
-                spacing: 6
-
-                TextInput {
-                    id: dateInput
-                    Layout.preferredWidth: 78
-                    color: theme.foreground
-                    font.family: theme.monoFont
-                    font.pixelSize: 11
-                    onAccepted: {
-                        if (backend.updateCurrentDateTime(dateInput.text, timeInput.text))
-                            root.editingDate = false
+                CalendarPopup {
+                    id: calendarPopup
+                    objectName: "calendarPopup"
+                    x: 0
+                    y: -implicitHeight - 8
+                    surfaceAlt: root.surfaceAlt
+                    borderSubtle: root.borderSubtle
+                    mutedText: root.mutedText
+                    faintText: root.faintText
+                    selectedDate: backend.currentCreated
+                    onDatePicked: function(year, month, day) {
+                        backend.updateCurrentDate(year, month, day)
                     }
-                    Keys.onEscapePressed: root.editingDate = false
-                }
-
-                TextInput {
-                    id: timeInput
-                    Layout.preferredWidth: 42
-                    color: theme.foreground
-                    font.family: theme.monoFont
-                    font.pixelSize: 11
-                    onAccepted: {
-                        if (backend.updateCurrentDateTime(dateInput.text, timeInput.text))
-                            root.editingDate = false
-                    }
-                    Keys.onEscapePressed: root.editingDate = false
-                }
-
-                Label {
-                    text: qsTr("ok")
-                    font.family: theme.monoFont
-                    font.pixelSize: 11
-                    color: theme.foreground
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (backend.updateCurrentDateTime(dateInput.text, timeInput.text))
-                                root.editingDate = false
-                        }
-                    }
-                }
-            }
-
-            // Borderless inline location text.
-            TextInput {
-                id: locationField
-                objectName: "locationField"
-                visible: backend.hasSelectedEntry
-                Layout.preferredWidth: Math.max(66, Math.min(160, contentWidth + 8))
-                color: activeFocus ? theme.foreground : root.mutedText
-                selectionColor: theme.colors.selection
-                selectedTextColor: theme.foreground
-                font.family: theme.monoFont
-                font.pixelSize: 11
-                clip: true
-                onTextChanged: {
-                    if (!root.syncingEditorText)
-                        backend.updateCurrentLocation(text)
-                }
-                Keys.onReturnPressed: editor.forceActiveFocus()
-                Keys.onEscapePressed: editor.forceActiveFocus()
-
-                Label {
-                    anchors.fill: parent
-                    verticalAlignment: Text.AlignVCenter
-                    text: qsTr("location")
-                    color: root.faintText
-                    font.family: theme.monoFont
-                    font.pixelSize: 11
-                    visible: locationField.text.length === 0
                 }
             }
 
@@ -327,7 +264,7 @@ Item {
                 Layout.maximumWidth: 260
             }
 
-            // Quiet inline delete confirmation (triggered by Ctrl+Shift+D, never a modal).
+            // Quiet inline delete confirmation (triggered by Ctrl+Shift+D).
             RowLayout {
                 visible: root.confirmingDelete && backend.hasSelectedEntry
                 spacing: 10

@@ -3,6 +3,7 @@
         <file alias="Main.qml">Main.qml</file>
         <file alias="Sidebar.qml">Sidebar.qml</file>
         <file alias="EditorPane.qml">EditorPane.qml</file>
+        <file alias="CalendarPopup.qml">CalendarPopup.qml</file>
         <file alias="LockView.qml">LockView.qml</file>
         <file alias="SettingsView.qml">SettingsView.qml</file>
         <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>

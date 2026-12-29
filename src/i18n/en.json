@@ -26,6 +26,7 @@
   "Could not change passphrase. Check your current passphrase.": "Could not change passphrase. Check your current passphrase.",
   "Credentials cleared.": "Credentials cleared.",
   "Current passphrase": "Current passphrase",
+  "Delete": "Delete",
   "Delete entry": "Delete entry",
   "Disable encryption": "Disable encryption",
   "Enabled": "Enabled",
@@ -75,14 +76,12 @@
   "cancel": "cancel",
   "cloud": "cloud",
   "delete entry?": "delete entry?",
-  "delete?": "delete?",
-  "location": "location",
   "lock": "lock",
-  "ok": "ok",
   "saved in keyring — enter to replace": "saved in keyring — enter to replace",
   "settings": "settings",
   "sync": "sync",
   "syncing": "syncing",
+  "today": "today",
   "yes": "yes",
   "← back": "← back"
 }

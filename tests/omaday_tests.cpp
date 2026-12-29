@@ -199,6 +199,13 @@ private slots:
         QCOMPARE(backend.currentLocation(), QString("Medellin"));
         QCOMPARE(backend.currentTags(), QStringList({"walk"}));
 
+        // Changing the date via calendar preserves the entry's time-of-day.
+        const QTime originalTime = backend.currentCreated().toLocalTime().time();
+        QVERIFY(backend.updateCurrentDate(2026, 12, 15));
+        QCOMPARE(backend.currentCreated().toLocalTime().date(), QDate(2026, 12, 15));
+        QCOMPARE(backend.currentCreated().toLocalTime().time().hour(), originalTime.hour());
+        QCOMPARE(backend.currentCreated().toLocalTime().time().minute(), originalTime.minute());
+
         backend.setSearchQuery("rain");
         QCOMPARE(backend.filteredEntryCount(), 1);
         backend.setSearchQuery("nonexistent");
