@@ -22,6 +22,7 @@ public:
 
     void setKdfParams(const Crypto::KdfParams &params) { m_kdfParams = params; }
     void setWatchDirectory(bool watch) { m_watchDirectory = watch; }
+    void setUseSessionKeyring(bool use) { m_useSessionKeyring = use; }
 
     bool open(const QString &directory, QString *error = nullptr);
     bool reloadFromDisk(QString *error = nullptr);
@@ -94,5 +95,6 @@ private:
     QFileSystemWatcher m_watcher;
     QTimer m_reloadDebounce;
     bool m_watchDirectory = true;
+    bool m_useSessionKeyring = true;
     bool m_ignoreWatcher = false;
 };

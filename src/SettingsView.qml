@@ -315,8 +315,8 @@ Item {
                                         Label {
                                             Layout.fillWidth: true
                                             text: backend.encrypted
-                                                ? qsTr("Encrypted with Argon2id + XChaCha20-Poly1305. Session key clears on lock.")
-                                                : qsTr("Unencrypted Markdown files. Add a passphrase to encrypt entries on disk and in R2.")
+                                                ? qsTr("Encrypted with Argon2id + XChaCha20-Poly1305. Your passphrase is required every time you open Omaday.")
+                                                : qsTr("Unencrypted Markdown files. Encrypting protects entries on disk and in R2, and requires your passphrase every time you open Omaday.")
                                             font.family: theme.monoFont
                                             font.pixelSize: theme.captionSize
                                             color: root.faintText
@@ -454,7 +454,7 @@ Item {
                                                 if (backend.enableEncryption(encPass1.text)) {
                                                     encPass1.text = ""
                                                     encPass2.text = ""
-                                                    root.statusMsg = qsTr("Vault encrypted.")
+                                                    root.statusMsg = qsTr("Vault encrypted. Your passphrase will be required next time you open Omaday.")
                                                 }
                                             }
                                         }

@@ -65,6 +65,10 @@ Backend::Backend(const QString &vaultPath, const QString &configPath,
         emit vaultStateChanged();
     });
 
+    // Desktop app always requires the passphrase on launch rather than
+    // auto-unlocking from the session keyring.
+    m_vault.setUseSessionKeyring(false);
+
     const QString effectiveVault = !vaultPath.isEmpty() ? vaultPath : Vault::defaultVaultPath();
     QString err;
     if (!m_vault.open(effectiveVault, &err))
@@ -495,7 +499,7 @@ void Backend::flushPendingSave() {
 
 bool Backend::unlockVault(const QString &passphrase) {
     QString err;
-    if (!m_vault.unlock(passphrase, true, &err)) {
+    if (!m_vault.unlock(passphrase, false, &err)) {
         setError(tr("Incorrect passphrase."));
         return false;
     }
@@ -512,10 +516,12 @@ void Backend::lockVault() {
 bool Backend::enableEncryption(const QString &passphrase) {
     flushPendingSave();
     QString err;
-    if (!m_vault.enableEncryption(passphrase, true, &err)) {
+    if (!m_vault.enableEncryption(passphrase, false, &err)) {
         setError(err);
         return false;
     }
+    if (m_keyring && !m_vault.vaultId().isEmpty())
+        m_keyring->clearSessionKey(m_vault.vaultId());
     clearError();
     return true;
 }

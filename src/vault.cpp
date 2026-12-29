@@ -91,7 +91,7 @@ bool Vault::open(const QString &directory, QString *error) {
         return false;
     }
 
-    if (m_encrypted && m_keyring) {
+    if (m_encrypted && m_useSessionKeyring && m_keyring) {
         QByteArray cached = m_keyring->loadSessionKey(m_vaultId);
         if (cached.size() == Crypto::kKeyBytes) {
             m_masterKey = cached;
@@ -122,7 +122,7 @@ bool Vault::reloadFromDisk(QString *error) {
 
     if (!m_encrypted) {
         Crypto::wipe(m_masterKey);
-    } else if (m_masterKey.isEmpty() && m_keyring) {
+    } else if (m_masterKey.isEmpty() && m_useSessionKeyring && m_keyring) {
         QByteArray cached = m_keyring->loadSessionKey(m_vaultId);
         if (cached.size() == Crypto::kKeyBytes) {
             m_masterKey = cached;

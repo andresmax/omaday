@@ -222,6 +222,15 @@ private slots:
         QVERIFY(backend.unlockVault("test-pass"));
         QVERIFY(!backend.locked());
         QCOMPARE(backend.totalEntryCount(), 1);
+
+        // Reopening the desktop Backend on an encrypted vault must start locked.
+        Backend reopened(dir.path() + "/vault", dir.path() + "/config.json", &keyring);
+        QVERIFY(reopened.encrypted());
+        QVERIFY(reopened.locked());
+        QCOMPARE(reopened.totalEntryCount(), 0);
+        QVERIFY(reopened.unlockVault("test-pass"));
+        QVERIFY(!reopened.locked());
+        QCOMPARE(reopened.totalEntryCount(), 1);
     }
 
     void entryRoundTripsMarkdownFrontmatter() {
