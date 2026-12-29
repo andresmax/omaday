@@ -382,7 +382,8 @@ void Backend::addTagToCurrent(const QString &tag) {
     if (m_vault.isLocked() || m_selectedId.isEmpty())
         return;
     QStringList tags = m_current.tags;
-    tags.append(tag);
+    for (const QString &part : tag.split(',', Qt::SkipEmptyParts))
+        tags.append(part);
     const QStringList normalized = Entry::normalizeTags(tags);
     if (normalized == m_current.tags)
         return;

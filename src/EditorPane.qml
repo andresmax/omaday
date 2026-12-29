@@ -228,6 +228,16 @@ Item {
                     font.family: theme.monoFont
                     font.pixelSize: 11
                     clip: true
+                    onTextChanged: {
+                        if (text.indexOf(",") !== -1) {
+                            const parts = text.split(",")
+                            const trailing = parts.pop()
+                            const toAdd = parts.join(",")
+                            if (toAdd.trim() !== "")
+                                backend.addTagToCurrent(toAdd)
+                            text = trailing.trim()
+                        }
+                    }
                     onAccepted: {
                         if (text.trim() !== "") {
                             backend.addTagToCurrent(text.trim())

@@ -192,12 +192,12 @@ private slots:
         QVERIFY(backend.hasSelectedEntry());
         backend.updateCurrentBody("# Evening walk\n\nQuiet streets after the rain.");
         backend.updateCurrentLocation("Medellin");
-        backend.addTagToCurrent("walk");
+        backend.addTagToCurrent("walk, #ideas, daily");
         backend.flushPendingSave();
 
         QCOMPARE(backend.currentWordCount(), 8);
         QCOMPARE(backend.currentLocation(), QString("Medellin"));
-        QCOMPARE(backend.currentTags(), QStringList({"walk"}));
+        QCOMPARE(backend.currentTags(), QStringList({"walk", "ideas", "daily"}));
 
         // Changing the date via calendar preserves the entry's time-of-day.
         const QTime originalTime = backend.currentCreated().toLocalTime().time();
