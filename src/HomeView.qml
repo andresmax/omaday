@@ -43,76 +43,34 @@ Item {
                     width: Math.min(parent.width - 72, 600)
                     spacing: 24
 
-                    // Editorial date masthead with right-aligned archive span and hairline rule.
+                    // Quiet date header & archive span.
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 18
+                        spacing: 4
 
-                        RowLayout {
+                        Label {
+                            objectName: "homeDateHeading"
                             Layout.fillWidth: true
-                            spacing: 16
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 4
-
-                                Label {
-                                    objectName: "homeWeekdayLabel"
-                                    text: {
-                                        void translator.language
-                                        return backend.homeWeekdayText
-                                    }
-                                    font.family: theme.monoFont
-                                    font.pixelSize: theme.captionSize
-                                    font.weight: Font.Medium
-                                    font.letterSpacing: 1.5
-                                    color: theme.accent
-                                }
-
-                                Label {
-                                    objectName: "homeDateHeading"
-                                    Layout.fillWidth: true
-                                    text: {
-                                        void translator.language
-                                        return backend.homeMonthDayText
-                                    }
-                                    font.family: theme.monoFont
-                                    font.pixelSize: theme.headingSize + 8
-                                    font.weight: Font.Medium
-                                    color: theme.foreground
-                                    wrapMode: Text.Wrap
-                                }
+                            text: {
+                                void translator.language
+                                return backend.homeDateText
                             }
-
-                            ColumnLayout {
-                                visible: backend.totalEntryCount > 0
-                                Layout.alignment: Qt.AlignBottom
-                                Layout.bottomMargin: 3
-                                spacing: 2
-
-                                Label {
-                                    Layout.alignment: Qt.AlignRight
-                                    text: qsTr("%Ln entries", "", backend.totalEntryCount)
-                                    font.family: theme.monoFont
-                                    font.pixelSize: theme.captionSize
-                                    color: root.mutedText
-                                }
-
-                                Label {
-                                    visible: backend.firstEntryYear > 0
-                                    Layout.alignment: Qt.AlignRight
-                                    text: qsTr("since %1").arg(backend.firstEntryYear)
-                                    font.family: theme.monoFont
-                                    font.pixelSize: theme.captionSize
-                                    color: root.faintText
-                                }
-                            }
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.headingSize + 2
+                            font.weight: Font.Medium
+                            color: theme.foreground
+                            wrapMode: Text.Wrap
                         }
 
-                        Rectangle {
+                        Label {
+                            visible: backend.totalEntryCount > 0
                             Layout.fillWidth: true
-                            Layout.preferredHeight: root.onePx
-                            color: root.borderSubtle
+                            text: backend.firstEntryYear > 0
+                                ? qsTr("%Ln entries", "", backend.totalEntryCount) + " · " + qsTr("since %1").arg(backend.firstEntryYear)
+                                : qsTr("%Ln entries", "", backend.totalEntryCount)
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.captionSize
+                            color: root.faintText
                         }
                     }
 

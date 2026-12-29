@@ -42,8 +42,6 @@ class Backend : public QObject {
     // Home screen: daily prompt, On This Day memories, and random archive resurfacing.
     Q_PROPERTY(bool homeOpen READ homeOpen WRITE setHomeOpen NOTIFY homeChanged)
     Q_PROPERTY(QString homeDateText READ homeDateText NOTIFY homeChanged)
-    Q_PROPERTY(QString homeWeekdayText READ homeWeekdayText NOTIFY homeChanged)
-    Q_PROPERTY(QString homeMonthDayText READ homeMonthDayText NOTIFY homeChanged)
     Q_PROPERTY(int firstEntryYear READ firstEntryYear NOTIFY entriesChanged)
     Q_PROPERTY(QString currentPrompt READ currentPrompt NOTIFY homeChanged)
     Q_PROPERTY(QVariantList onThisDayEntries READ onThisDayEntries NOTIFY homeChanged)
@@ -118,8 +116,6 @@ public:
     bool homeOpen() const { return m_homeOpen; }
     void setHomeOpen(bool open);
     QString homeDateText() const;
-    QString homeWeekdayText() const;
-    QString homeMonthDayText() const;
     int firstEntryYear() const { return m_firstEntryYear; }
     QString currentPrompt() const;
     QVariantList onThisDayEntries() const { return m_onThisDayEntries; }
