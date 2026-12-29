@@ -439,7 +439,7 @@ Item {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: theme.background
-            border.color: theme.foreground
+            border.color: root.borderSubtle
             border.width: 1
             radius: Math.min(6, Math.max(4, theme.radius))
         }
