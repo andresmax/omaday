@@ -22,6 +22,9 @@ ApplicationWindow {
     readonly property real onePx: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
     property bool settingsOpen: false
     property string pendingDeleteId: ""
+    readonly property int sidebarDefaultWidth: 236
+    readonly property int sidebarWideWidth: 295 // +25%
+    readonly property int targetSidebarWidth: backend.sidebarWide ? sidebarWideWidth : sidebarDefaultWidth
 
     function askDeleteEntry(entryId) {
         if (!entryId)
@@ -137,9 +140,9 @@ ApplicationWindow {
                         anchors.fill: parent
                         spacing: 0
 
-                        // Smoothly animated collapsible sidebar container (fixed inner width prevents text squish).
+                        // Smoothly animated collapsible & 2-step resizable sidebar (236px default, 295px +25%).
                         Item {
-                            Layout.preferredWidth: backend.sidebarVisible ? 236 : 0
+                            Layout.preferredWidth: backend.sidebarVisible ? win.targetSidebarWidth : 0
                             Layout.fillHeight: true
                             clip: true
 
@@ -153,12 +156,16 @@ ApplicationWindow {
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
                                 anchors.right: parent.right
-                                width: 236
+                                width: win.targetSidebarWidth
                                 opacity: backend.sidebarVisible ? 1.0 : 0.0
                                 surfaceAlt: win.surfaceAlt
                                 borderSubtle: win.borderSubtle
                                 mutedText: win.mutedText
                                 faintText: win.faintText
+
+                                Behavior on width {
+                                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                                }
 
                                 Behavior on opacity {
                                     NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
@@ -174,12 +181,49 @@ ApplicationWindow {
                             }
                         }
 
+                        // Hairline divider with 2-step snap resize (drag or double-click between 236px and +25%).
                         Rectangle {
+                            id: sidebarDivider
+                            objectName: "sidebarDivider"
+                            z: 5
                             Layout.preferredWidth: backend.sidebarVisible ? 1 : 0
                             Layout.fillHeight: true
-                            color: win.borderSubtle
+                            color: (dividerDrag.containsMouse || dividerDrag.pressed) ? win.mutedText : win.borderSubtle
                             opacity: backend.sidebarVisible ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 140 } }
+                            Behavior on color { ColorAnimation { duration: 100 } }
+
+                            MouseArea {
+                                id: dividerDrag
+                                objectName: "sidebarResizeHandle"
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 9
+                                enabled: backend.sidebarVisible
+                                hoverEnabled: true
+                                cursorShape: Qt.SizeHorCursor
+
+                                property real pressGlobalX: 0
+
+                                onPressed: function(mouse) {
+                                    pressGlobalX = mapToItem(win.contentItem, mouse.x, 0).x
+                                }
+                                onPositionChanged: function(mouse) {
+                                    if (!pressed)
+                                        return
+                                    const curX = mapToItem(win.contentItem, mouse.x, 0).x
+                                    const delta = (curX - pressGlobalX) * (win.rightToLeft ? -1 : 1)
+                                    if (!backend.sidebarWide && delta >= 14) {
+                                        backend.sidebarWide = true
+                                        pressGlobalX = curX
+                                    } else if (backend.sidebarWide && delta <= -14) {
+                                        backend.sidebarWide = false
+                                        pressGlobalX = curX
+                                    }
+                                }
+                                onDoubleClicked: backend.sidebarWide = !backend.sidebarWide
+                            }
                         }
 
                         EditorPane {

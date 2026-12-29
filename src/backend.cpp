@@ -187,6 +187,7 @@ void Backend::loadConfig() {
     if (file.open(QIODevice::ReadOnly)) {
         const QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
         m_sidebarVisible = obj.value("sidebarVisible").toBool(true);
+        m_sidebarWide = obj.value("sidebarWide").toBool(false);
         m_customVaultPath = obj.value("vaultPath").toString().trimmed();
         const QJsonObject git = obj.value("gitSync").toObject();
         m_gitRemoteUrl = git.value("remoteUrl").toString().trimmed();
@@ -208,6 +209,7 @@ void Backend::saveConfig() const {
     QJsonObject root;
     root.insert("version", 1);
     root.insert("sidebarVisible", m_sidebarVisible);
+    root.insert("sidebarWide", m_sidebarWide);
     if (!m_customVaultPath.isEmpty())
         root.insert("vaultPath", m_customVaultPath);
     root.insert("gitSync", git);
@@ -260,6 +262,14 @@ void Backend::setSidebarVisible(bool visible) {
     if (m_sidebarVisible == visible)
         return;
     m_sidebarVisible = visible;
+    saveConfig();
+    emit uiConfigChanged();
+}
+
+void Backend::setSidebarWide(bool wide) {
+    if (m_sidebarWide == wide)
+        return;
+    m_sidebarWide = wide;
     saveConfig();
     emit uiConfigChanged();
 }

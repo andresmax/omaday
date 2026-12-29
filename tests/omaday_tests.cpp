@@ -759,6 +759,20 @@ private slots:
         QTest::keyClick(window, Qt::Key_Backslash, Qt::ControlModifier);
         QTRY_VERIFY(backend.sidebarVisible());
 
+        // Sidebar 2-step resize: default 236px <-> +25% (295px), persisted in config.
+        auto *sidebarItem = item(window->contentItem(), "sidebar");
+        QVERIFY(sidebarItem);
+        QVERIFY(!backend.sidebarWide());
+        QCOMPARE(qRound(sidebarItem->width()), 236);
+        backend.setSidebarWide(true);
+        QTRY_COMPARE(qRound(sidebarItem->width()), 295);
+        {
+            Backend reloaded(dir.path() + "/vault", dir.path() + "/config.json", &keyring, &theme);
+            QVERIFY(reloaded.sidebarWide());
+        }
+        backend.setSidebarWide(false);
+        QTRY_COMPARE(qRound(sidebarItem->width()), 236);
+
         // Open and close shortcuts overlay with F1 / Escape.
         auto *help = window->findChild<QObject *>("help");
         QVERIFY(help);

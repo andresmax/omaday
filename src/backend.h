@@ -37,6 +37,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY filterChanged)
     Q_PROPERTY(QString activeTag READ activeTag WRITE setActiveTag NOTIFY filterChanged)
     Q_PROPERTY(bool sidebarVisible READ sidebarVisible WRITE setSidebarVisible NOTIFY uiConfigChanged)
+    Q_PROPERTY(bool sidebarWide READ sidebarWide WRITE setSidebarWide NOTIFY uiConfigChanged)
 
     Q_PROPERTY(bool encrypted READ encrypted NOTIFY vaultStateChanged)
     Q_PROPERTY(bool locked READ locked NOTIFY vaultStateChanged)
@@ -98,6 +99,9 @@ public:
 
     bool sidebarVisible() const { return m_sidebarVisible; }
     void setSidebarVisible(bool visible);
+
+    bool sidebarWide() const { return m_sidebarWide; }
+    void setSidebarWide(bool wide);
 
     bool encrypted() const { return m_vault.isEncrypted(); }
     bool locked() const { return m_vault.isLocked(); }
@@ -210,6 +214,7 @@ private:
     QString m_searchQuery;
     QString m_activeTag;
     bool m_sidebarVisible = true;
+    bool m_sidebarWide = false;
     QString m_saveState = "idle";
     QString m_errorMessage;
 
