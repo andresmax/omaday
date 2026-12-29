@@ -1,16 +1,21 @@
 #include "backend.h"
+#include "dayoneimport.h"
 #include "markdownhighlighter.h"
+#include "portalfilepicker.h"
 
 #include <QDate>
 #include <QDir>
+#include <QEventLoopLocker>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QPointer>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTextDocument>
+#include <QThread>
 #include <QTime>
 
 namespace {
@@ -21,14 +26,23 @@ constexpr char kR2SecretKeyAccount[] = "r2-secret-access-key";
 } // namespace
 
 Backend::Backend(const QString &vaultPath, const QString &configPath,
-                 Keyring *keyring, const Theme *theme, QObject *parent)
+                 Keyring *keyring, const Theme *theme, FilePicker *filePicker, QObject *parent)
     : QObject(parent),
       m_ownedKeyring(keyring ? nullptr : std::make_unique<SecretServiceKeyring>()),
       m_keyring(keyring ? keyring : m_ownedKeyring.get()),
+      m_ownedFilePicker(filePicker ? nullptr : std::make_unique<PortalFilePicker>()),
+      m_filePicker(filePicker ? filePicker : m_ownedFilePicker.get()),
       m_theme(theme),
       m_configPath(configPath.isEmpty() ? defaultConfigPath() : configPath),
       m_vault(m_keyring, this) {
     loadConfig();
+
+    connect(m_filePicker, &FilePicker::fileSelected, this, &Backend::importDayOneFile);
+    connect(m_filePicker, &FilePicker::failed, this, [this](const QString &err) {
+        m_importError = true;
+        m_importStatus = err;
+        emit importStateChanged();
+    });
 
     m_saveDebounce.setSingleShot(true);
     m_saveDebounce.setInterval(400);
@@ -620,6 +634,81 @@ void Backend::syncNow() {
 
 void Backend::refreshLocaleFormatting() {
     rebuildFilteredList();
+}
+
+void Backend::pickDayOneImport() {
+    if (m_importing || m_vault.isLocked())
+        return;
+    m_importStatus.clear();
+    m_importError = false;
+    emit importStateChanged();
+    m_filePicker->openFile(tr("Import Day One export"), tr("Day One exports"), {"*.json", "*.zip"});
+}
+
+void Backend::importDayOneFile(const QString &filePath) {
+    if (m_importing || m_vault.isLocked() || filePath.isEmpty())
+        return;
+    flushPendingSave();
+    m_importing = true;
+    m_importError = false;
+    m_importStatus.clear();
+    emit importStateChanged();
+
+    // Parse JSON / unpack ZIP off the GUI thread while holding a QEventLoopLocker
+    // so the UI stays responsive even on large multi-year Day One archives.
+    QPointer<Backend> self(this);
+    auto *locker = new QEventLoopLocker();
+    QThread *worker = QThread::create([self, filePath, locker] {
+        QList<Entry> parsed;
+        QString err;
+        const bool ok = DayOneImport::loadFile(filePath, &parsed, &err);
+        if (!self) {
+            delete locker;
+            return;
+        }
+        QMetaObject::invokeMethod(self, [self, ok, parsed = std::move(parsed), err, locker]() mutable {
+            delete locker;
+            if (!self)
+                return;
+            self->m_importing = false;
+            if (!ok) {
+                self->m_importError = true;
+                self->m_importStatus = err;
+                emit self->importStateChanged();
+                return;
+            }
+            int imported = 0;
+            int skipped = 0;
+            for (const Entry &entry : parsed) {
+                if (self->m_vault.hasEntry(entry.id)) {
+                    ++skipped;
+                    continue;
+                }
+                QString saveErr;
+                if (!self->m_vault.saveEntry(entry, &saveErr)) {
+                    self->m_importError = true;
+                    self->m_importStatus = saveErr;
+                    emit self->importStateChanged();
+                    return;
+                }
+                ++imported;
+            }
+            self->m_importError = false;
+            if (skipped > 0) {
+                self->m_importStatus = tr("Imported %1, skipped %2 already in vault.")
+                                           .arg(imported)
+                                           .arg(skipped);
+            } else {
+                self->m_importStatus = tr("Imported %Ln entries.", "", imported);
+            }
+            emit self->importStateChanged();
+            self->refreshEntries();
+            if (imported > 0 && self->m_r2AutoSync && self->syncConfigured())
+                self->m_autoSyncDebounce.start();
+        }, Qt::QueuedConnection);
+    });
+    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    worker->start();
 }
 
 void Backend::attachHighlighter(QQuickTextDocument *doc) {

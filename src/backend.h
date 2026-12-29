@@ -1,6 +1,7 @@
 #pragma once
 
 #include "entry.h"
+#include "filepicker.h"
 #include "keyring.h"
 #include "s3sync.h"
 #include "theme.h"
@@ -61,10 +62,15 @@ class Backend : public QObject {
     Q_PROPERTY(QString r2AccessKeyId READ r2AccessKeyId NOTIFY syncConfigChanged)
     Q_PROPERTY(bool r2HasSecretKey READ r2HasSecretKey NOTIFY syncConfigChanged)
 
+    // Importers (Day One JSON / ZIP).
+    Q_PROPERTY(bool importing READ importing NOTIFY importStateChanged)
+    Q_PROPERTY(QString importStatus READ importStatus NOTIFY importStateChanged)
+    Q_PROPERTY(bool importError READ importError NOTIFY importStateChanged)
+
 public:
     explicit Backend(const QString &vaultPath = {}, const QString &configPath = {},
                      Keyring *keyring = nullptr, const Theme *theme = nullptr,
-                     QObject *parent = nullptr);
+                     FilePicker *filePicker = nullptr, QObject *parent = nullptr);
     ~Backend() override;
 
     Vault *vault() { return &m_vault; }
@@ -117,6 +123,10 @@ public:
     QString r2AccessKeyId() const { return m_r2AccessKeyId; }
     bool r2HasSecretKey() const { return m_r2HasSecretKey; }
 
+    bool importing() const { return m_importing; }
+    QString importStatus() const { return m_importStatus; }
+    bool importError() const { return m_importError; }
+
     Q_INVOKABLE void newEntry();
     Q_INVOKABLE void selectEntry(const QString &id);
     Q_INVOKABLE void selectRelative(int delta);
@@ -142,6 +152,8 @@ public:
                                     const QString &accessKeyId, const QString &secretAccessKey);
     Q_INVOKABLE void clearR2Credentials();
     Q_INVOKABLE void syncNow();
+    Q_INVOKABLE void pickDayOneImport();
+    Q_INVOKABLE void importDayOneFile(const QString &filePath);
 
     Q_INVOKABLE void attachHighlighter(QQuickTextDocument *doc);
     Q_INVOKABLE QString extractRawText(QQuickTextDocument *doc) const;
@@ -161,6 +173,7 @@ signals:
     void errorChanged();
     void syncConfigChanged();
     void syncStateChanged();
+    void importStateChanged();
     void focusEditorRequested();
 
 private:
@@ -174,6 +187,8 @@ private:
 
     std::unique_ptr<Keyring> m_ownedKeyring;
     Keyring *m_keyring = nullptr;
+    std::unique_ptr<FilePicker> m_ownedFilePicker;
+    FilePicker *m_filePicker = nullptr;
     const Theme *m_theme = nullptr;
     QString m_configPath;
     Vault m_vault;
@@ -207,4 +222,8 @@ private:
     QString m_lastSyncedIso;
     S3Sync m_s3Sync;
     QTimer m_autoSyncDebounce;
+
+    bool m_importing = false;
+    QString m_importStatus;
+    bool m_importError = false;
 };

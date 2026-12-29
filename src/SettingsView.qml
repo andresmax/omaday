@@ -146,6 +146,7 @@ Item {
                     model: [
                         qsTr("Vault & encryption"),
                         qsTr("Cloudflare R2"),
+                        qsTr("Import"),
                         qsTr("Shortcuts")
                     ]
                     delegate: Rectangle {
@@ -998,10 +999,93 @@ Item {
                     }
 
                     // =========================================================
-                    // Section 2: Shortcuts
+                    // Section 2: Import
                     // =========================================================
                     ColumnLayout {
                         visible: root.activeSection === 2
+                        Layout.fillWidth: true
+                        spacing: 16
+
+                        Label {
+                            text: qsTr("Import")
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.headingSize
+                            font.weight: Font.Medium
+                            color: theme.foreground
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Bring existing journal entries into your Omaday vault.")
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.captionSize
+                            color: root.faintText
+                            wrapMode: Text.Wrap
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: importCard.implicitHeight
+                            radius: Math.min(6, theme.radius)
+                            color: root.surfaceAlt
+                            border.color: root.borderSubtle
+
+                            ColumnLayout {
+                                id: importCard
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                spacing: 0
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.margins: 16
+                                    spacing: 16
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Label {
+                                            text: qsTr("Day One")
+                                            font.family: theme.monoFont
+                                            font.pixelSize: theme.textSize
+                                            color: theme.foreground
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Import entries, dates, and tags from a Day One JSON or ZIP export. Already-imported entries are skipped.")
+                                            font.family: theme.monoFont
+                                            font.pixelSize: theme.captionSize
+                                            color: root.faintText
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+
+                                    QuietButton {
+                                        objectName: "importDayOneButton"
+                                        label: backend.importing ? qsTr("Importing…") : qsTr("Choose file…")
+                                        enabledState: !backend.importing
+                                        onClicked: backend.pickDayOneImport()
+                                    }
+                                }
+                            }
+                        }
+
+                        Label {
+                            visible: backend.importStatus !== ""
+                            Layout.fillWidth: true
+                            text: backend.importStatus
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.textSize
+                            color: backend.importError ? theme.colors.red : theme.accent
+                            wrapMode: Text.Wrap
+                        }
+                    }
+
+                    // =========================================================
+                    // Section 3: Shortcuts
+                    // =========================================================
+                    ColumnLayout {
+                        visible: root.activeSection === 3
                         Layout.fillWidth: true
                         spacing: 16
 

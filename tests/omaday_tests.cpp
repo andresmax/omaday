@@ -21,7 +21,9 @@
 #include "backend.h"
 #include "cli.h"
 #include "crypto.h"
+#include "dayoneimport.h"
 #include "entry.h"
+#include "filepicker.h"
 #include "keyring.h"
 #include "s3sync.h"
 #include "theme.h"
@@ -376,6 +378,73 @@ private slots:
         QCOMPARE(check.entries().first().body, QString("Quick thought"));
         QCOMPARE(check.entries().first().location, QString("Desk"));
         QCOMPARE(check.entries().first().tags, QStringList({"idea", "omarchy"}));
+    }
+
+    void dayOneImportParsesJsonZipAndDeduplicates() {
+        const QByteArray sampleJson =
+            "{"
+            "  \"metadata\": { \"version\": \"1.0\" },"
+            "  \"entries\": ["
+            "    {"
+            "      \"uuid\": \"A1B2C3D4E5F647899012ABCDEF123456\","
+            "      \"creationDate\": \"2024-03-15T14:22:00Z\","
+            "      \"modifiedDate\": \"2024-03-15T15:00:00Z\","
+            "      \"timeZone\": \"UTC\","
+            "      \"text\": \"# Morning coffee\\\\!\\n\\n![](dayone-moment://1234567890)\\nWatched the rain\\\\.\","
+            "      \"tags\": [\"coffee\", \"travel\"],"
+            "      \"starred\": true,"
+            "      \"location\": { \"placeName\": \"Harbor Cafe\", \"localityName\": \"Copenhagen\" }"
+            "    },"
+            "    {"
+            "      \"uuid\": \"11111111-2222-3333-4444-555555555555\","
+            "      \"creationDate\": \"2024-03-16T08:00:00Z\","
+            "      \"text\": \"Second entry \\\\- plain\\\\.\""
+            "    }"
+            "  ]"
+            "}";
+
+        QTemporaryDir dir;
+        const QString jsonPath = dir.filePath("Journal.json");
+        QVERIFY(write(jsonPath, sampleJson));
+
+        // Pack into a real .zip archive using bsdtar.
+        const QString zipPath = dir.filePath("dayone-export.zip");
+        QProcess tar;
+        tar.setWorkingDirectory(dir.path());
+        tar.start("bsdtar", {"-a", "-cf", zipPath, "Journal.json"});
+        QVERIFY(tar.waitForFinished(10000));
+        QCOMPARE(tar.exitCode(), 0);
+
+        struct FakePicker : FilePicker {
+            QString nextPath;
+            void openFile(const QString &, const QString &, const QStringList &) override {
+                emit fileSelected(nextPath);
+            }
+        };
+
+        MemoryKeyring keyring;
+        FakePicker picker;
+        picker.nextPath = zipPath;
+        Backend backend(dir.path() + "/vault", dir.path() + "/config.json", &keyring, nullptr, &picker);
+
+        backend.pickDayOneImport();
+        QTRY_VERIFY(!backend.importing());
+        QVERIFY2(!backend.importError(), qPrintable(backend.importStatus()));
+        QCOMPARE(backend.totalEntryCount(), 2);
+        QCOMPARE(backend.importStatus(), QString("Imported 2 entries."));
+
+        // Verify unescaping, moment-placeholder removal, tags, and location.
+        const Entry first = backend.vault()->entry("a1b2c3d4-e5f6-4789-9012-abcdef123456");
+        QCOMPARE(first.body, QString("# Morning coffee!\n\nWatched the rain."));
+        QCOMPARE(first.tags, QStringList({"coffee", "travel", "starred"}));
+        QCOMPARE(first.location, QString("Harbor Cafe, Copenhagen"));
+
+        // Re-importing the raw JSON skips both already-present entries.
+        backend.importDayOneFile(jsonPath);
+        QTRY_VERIFY(!backend.importing());
+        QVERIFY(!backend.importError());
+        QCOMPARE(backend.totalEntryCount(), 2);
+        QCOMPARE(backend.importStatus(), QString("Imported 0, skipped 2 already in vault."));
     }
 
     void s3SignerProducesDeterministicSigV4Headers() {

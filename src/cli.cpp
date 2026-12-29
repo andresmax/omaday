@@ -1,5 +1,6 @@
 #include "cli.h"
 #include "backend.h"
+#include "dayoneimport.h"
 #include "s3sync.h"
 #include "vault.h"
 
@@ -19,7 +20,7 @@ namespace {
 
 const QSet<QString> &headlessCommands() {
     static const QSet<QString> cmds{
-        "status", "unlock", "lock", "quick", "list", "sync",
+        "status", "unlock", "lock", "quick", "list", "sync", "import",
         "--help", "-h", "help", "--version", "-v", "version",
     };
     return cmds;
@@ -51,6 +52,7 @@ void printHelp() {
               << "  omaday lock [--vault PATH] [--json]     Lock vault and clear session key\n"
               << "  omaday quick [--text TEXT] [--tags A,B] [--location LOC] [--new] [--vault PATH] [--json]\n"
               << "  omaday list [--tag TAG] [--query Q] [--limit N] [--vault PATH] [--json]\n"
+              << "  omaday import dayone FILE [--vault PATH] [--json]   Import Day One JSON/ZIP export\n"
               << "  omaday sync [--vault PATH] [--json]     Sync vault with configured Cloudflare R2 / S3 bucket\n";
 }
 
@@ -87,6 +89,7 @@ int run(const QStringList &args, Keyring *injectedKeyring) {
     QString filterTag;
     QString filterQuery;
     int limit = 50;
+    QStringList positionals;
 
     for (int i = 1; i < args.size(); ++i) {
         const QString &a = args.at(i);
@@ -120,6 +123,8 @@ int run(const QStringList &args, Keyring *injectedKeyring) {
             limit = std::max(1, args.at(++i).toInt());
         } else if (command.isEmpty()) {
             command = a;
+        } else {
+            positionals.append(a);
         }
     }
 
@@ -285,6 +290,28 @@ int run(const QStringList &args, Keyring *injectedKeyring) {
             obj.insert("ok", true);
             obj.insert("entries", arr);
             printJson(obj);
+        }
+        return 0;
+    }
+
+    if (command == "import") {
+        if (positionals.size() < 2 || positionals.at(0).toLower() != "dayone") {
+            printError("Usage: omaday import dayone <file.json|file.zip>", json);
+            return 1;
+        }
+        const DayOneImportResult res = DayOneImport::importFile(&vault, positionals.at(1));
+        if (!res.ok) {
+            printError(res.error, json);
+            return 1;
+        }
+        if (json) {
+            QJsonObject obj;
+            obj.insert("ok", true);
+            obj.insert("imported", res.imported);
+            obj.insert("skipped", res.skipped);
+            printJson(obj);
+        } else {
+            std::cout << "Imported " << res.imported << " entries (" << res.skipped << " skipped).\n";
         }
         return 0;
     }
