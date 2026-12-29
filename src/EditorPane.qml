@@ -137,9 +137,7 @@ Item {
                     }
                     font.family: theme.monoFont
                     font.pixelSize: theme.captionSize
-                    color: (dateHover.hovered || calendarPopup.opened)
-                        ? theme.accent
-                        : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.85)
+                    color: (dateHover.hovered || calendarPopup.opened) ? theme.foreground : root.mutedText
                 }
 
                 HoverHandler { id: dateHover }

@@ -182,7 +182,7 @@ Item {
                         text: section.toLowerCase()
                         font.family: theme.monoFont
                         font.pixelSize: theme.captionSize
-                        color: root.faintText
+                        color: theme.accent
                         elide: Text.ElideRight
                     }
                 }
@@ -231,9 +231,7 @@ Item {
                                 text: rowItem.modelData.dayNumber
                                 font.family: theme.monoFont
                                 font.pixelSize: theme.captionSize
-                                color: (rowItem.isCurrent || rowHover.hovered)
-                                    ? theme.accent
-                                    : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.78)
+                                color: rowItem.isCurrent ? root.mutedText : root.faintText
                             }
 
                             Label {
