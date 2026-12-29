@@ -7,8 +7,8 @@ ApplicationWindow {
     id: win
     width: 1040
     height: 720
-    minimumWidth: 680
-    minimumHeight: 460
+    minimumWidth: 640
+    minimumHeight: 440
     visible: true
     title: "Omaday"
     color: theme.background
@@ -19,21 +19,24 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    property bool settingsOpen: false
     readonly property color surfaceAlt: theme.light
-        ? Qt.darker(theme.background, 1.04)
-        : Qt.lighter(theme.background, 1.18)
+        ? Qt.darker(theme.background, 1.03)
+        : Qt.lighter(theme.background, 1.14)
     readonly property color borderSubtle: Qt.rgba(
-        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.10)
-    readonly property color mutedText: theme.colors.muted || Qt.rgba(
-        theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.55)
+        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.06)
+    readonly property color mutedText: Qt.rgba(
+        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.48 : 0.44)
+    readonly property color faintText: Qt.rgba(
+        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.34 : 0.28)
 
     onClosing: backend.flushPendingSave()
 
     // Editor-safe shortcuts (never claim bare typing keys).
-    Shortcut { sequence: "Ctrl+N"; enabled: !backend.locked; onActivated: backend.newEntry() }
+    Shortcut { sequence: "Ctrl+N"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.newEntry() }
     Shortcut {
         sequence: "Ctrl+F"
-        enabled: !backend.locked
+        enabled: !backend.locked && !win.settingsOpen
         onActivated: {
             backend.sidebarVisible = true
             sidebar.focusSearch()
@@ -41,14 +44,16 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+\\"
-        enabled: !backend.locked
+        enabled: !backend.locked && !win.settingsOpen
         onActivated: backend.sidebarVisible = !backend.sidebarVisible
     }
-    Shortcut { sequence: "Alt+Up"; enabled: !backend.locked; onActivated: backend.selectRelative(-1) }
-    Shortcut { sequence: "Alt+Down"; enabled: !backend.locked; onActivated: backend.selectRelative(1) }
-    Shortcut { sequence: "Ctrl+L"; enabled: backend.encrypted && !backend.locked; onActivated: backend.lockVault() }
+    Shortcut { sequence: "Alt+Up"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(-1) }
+    Shortcut { sequence: "Alt+Down"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(1) }
+    Shortcut { sequence: "Ctrl+L"; enabled: backend.encrypted && !backend.locked; onActivated: { win.settingsOpen = false; backend.lockVault() } }
     Shortcut { sequence: "Ctrl+Shift+S"; enabled: !backend.locked; onActivated: backend.syncNow() }
-    Shortcut { sequence: "Ctrl+,"; enabled: !backend.locked; onActivated: settingsDialog.open() }
+    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && backend.hasSelectedEntry; onActivated: deleteDialog.open() }
+    Shortcut { sequence: "Ctrl+,"; enabled: !backend.locked; onActivated: win.settingsOpen = !win.settingsOpen }
+    Shortcut { sequence: "Escape"; enabled: win.settingsOpen && !helpOverlay.opened; onActivated: win.settingsOpen = false }
     Shortcut { sequence: "F1"; onActivated: helpOverlay.opened ? helpOverlay.close() : helpOverlay.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: helpOverlay.opened ? helpOverlay.close() : helpOverlay.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: { backend.flushPendingSave(); Qt.quit() } }
@@ -63,12 +68,12 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            // Non-intrusive error bar when something needs attention.
+            // Non-intrusive error bar shown only when something needs attention.
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: errorRow.implicitHeight + 16
+                Layout.preferredHeight: errorRow.implicitHeight + 14
                 visible: backend.errorMessage !== ""
-                color: Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.16)
+                color: Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.14)
 
                 RowLayout {
                     id: errorRow
@@ -81,13 +86,21 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         text: backend.errorMessage
                         color: theme.colors.red
-                        font.pixelSize: 13
+                        font.family: theme.monoFont
+                        font.pixelSize: 12
                         wrapMode: Text.Wrap
                     }
 
-                    ToolButton {
+                    Label {
                         text: "×"
-                        onClicked: backend.clearError()
+                        color: theme.colors.red
+                        font.pixelSize: 15
+                        padding: 4
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: backend.clearError()
+                        }
                     }
                 }
             }
@@ -95,7 +108,7 @@ ApplicationWindow {
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: backend.locked ? 0 : 1
+                currentIndex: backend.locked ? 0 : (win.settingsOpen ? 2 : 1)
 
                 Item {
                     LockView {
@@ -103,6 +116,7 @@ ApplicationWindow {
                         surfaceAlt: win.surfaceAlt
                         borderSubtle: win.borderSubtle
                         mutedText: win.mutedText
+                        faintText: win.faintText
                     }
                 }
 
@@ -115,12 +129,12 @@ ApplicationWindow {
                             id: sidebar
                             objectName: "sidebar"
                             visible: backend.sidebarVisible
-                            Layout.preferredWidth: 278
+                            Layout.preferredWidth: 236
                             Layout.fillHeight: true
-                            surfaceAlt: win.surfaceAlt
                             borderSubtle: win.borderSubtle
                             mutedText: win.mutedText
-                            onSettingsRequested: settingsDialog.open()
+                            faintText: win.faintText
+                            onSettingsRequested: win.settingsOpen = true
                         }
 
                         Rectangle {
@@ -135,24 +149,28 @@ ApplicationWindow {
                             objectName: "editorPane"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            surfaceAlt: win.surfaceAlt
                             borderSubtle: win.borderSubtle
                             mutedText: win.mutedText
+                            faintText: win.faintText
                             onDeleteRequested: deleteDialog.open()
                         }
                     }
                 }
+
+                Item {
+                    SettingsView {
+                        id: settingsView
+                        objectName: "settingsView"
+                        anchors.fill: parent
+                        surfaceAlt: win.surfaceAlt
+                        borderSubtle: win.borderSubtle
+                        mutedText: win.mutedText
+                        faintText: win.faintText
+                        onCloseRequested: win.settingsOpen = false
+                    }
+                }
             }
         }
-    }
-
-    SettingsDialog {
-        id: settingsDialog
-        objectName: "settingsDialog"
-        rightToLeft: win.rightToLeft
-        surfaceAlt: win.surfaceAlt
-        borderSubtle: win.borderSubtle
-        mutedText: win.mutedText
     }
 
     ShortcutsOverlay {

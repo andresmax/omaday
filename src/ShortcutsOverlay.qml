@@ -39,6 +39,7 @@ Popup {
                 { keys: "Ctrl+\\", action: qsTr("Toggle sidebar") },
                 { keys: "Alt+Up / Down", action: qsTr("Previous or next entry") },
                 { keys: "Ctrl+Shift+S", action: qsTr("Sync now") },
+                { keys: "Ctrl+Shift+D", action: qsTr("Delete entry") },
                 { keys: "Ctrl+L", action: qsTr("Lock vault") },
                 { keys: "Ctrl+,", action: qsTr("Open settings") },
                 { keys: "F1 / Ctrl+?", action: qsTr("Show or hide shortcuts") },

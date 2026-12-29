@@ -309,8 +309,26 @@ void Backend::selectRelative(int delta) {
 }
 
 void Backend::updateCurrentBody(const QString &rawText) {
-    if (m_vault.isLocked() || m_selectedId.isEmpty())
+    if (m_vault.isLocked())
         return;
+    if (m_selectedId.isEmpty()) {
+        if (rawText.isEmpty())
+            return;
+        QString err;
+        const QStringList initialTags = m_activeTag.isEmpty() ? QStringList{} : QStringList{m_activeTag};
+        const Entry created = m_vault.createEntry(rawText, initialTags, {}, {}, &err);
+        if (created.id.isEmpty()) {
+            setError(err);
+            return;
+        }
+        m_selectedId = created.id;
+        m_current = created;
+        m_dirty = false;
+        m_saveState = "saved";
+        emit saveStateChanged();
+        emit currentStatsChanged();
+        return;
+    }
     if (m_current.body == rawText)
         return;
     m_current.body = rawText;

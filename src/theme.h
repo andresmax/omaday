@@ -20,6 +20,7 @@ class Theme : public QObject {
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(bool light READ light NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
+    Q_PROPERTY(QString monoFont READ monoFont CONSTANT)
 
 public:
     // Tests pass a temp directory, a fake hyprctl, and their own event socket.
@@ -34,6 +35,7 @@ public:
     QVariantMap colors() const;
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
+    QString monoFont() const;
 
     struct Palette {
         QHash<QString, QColor> colors;

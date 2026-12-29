@@ -790,7 +790,7 @@ private slots:
         backend.flushPendingSave();
         auto *wordCount = item(window->contentItem(), "wordCountLabel");
         QVERIFY(wordCount);
-        QTRY_COMPARE(wordCount->property("text").toString(), QString("6 words"));
+        QTRY_COMPARE(wordCount->property("text").toString(), QString("6 Words"));
 
         // Toggle sidebar with Ctrl+\.
         QVERIFY(backend.sidebarVisible());
@@ -807,13 +807,12 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
-        // Open and close Settings dialog with Ctrl+,.
-        auto *settings = window->findChild<QObject *>("settingsDialog");
-        QVERIFY(settings);
+        // Open and close full-page Settings view with Ctrl+, / Escape.
+        QVERIFY(!window->property("settingsOpen").toBool());
         QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
-        QTRY_VERIFY(settings->property("opened").toBool());
+        QTRY_VERIFY(window->property("settingsOpen").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
-        QTRY_VERIFY(!settings->property("visible").toBool());
+        QTRY_VERIFY(!window->property("settingsOpen").toBool());
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

@@ -9,6 +9,7 @@ Item {
     required property color surfaceAlt
     required property color borderSubtle
     required property color mutedText
+    required property color faintText
 
     onVisibleChanged: {
         if (visible) {
@@ -19,54 +20,85 @@ Item {
 
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 340)
-        spacing: 16
+        width: Math.min(parent.width - 48, 300)
+        spacing: 14
 
         Label {
             Layout.alignment: Qt.AlignHCenter
-            text: "Omaday"
-            font.pixelSize: 26
-            font.weight: Font.DemiBold
+            text: "omaday"
+            font.family: theme.monoFont
+            font.pixelSize: 20
             color: theme.foreground
         }
 
         Label {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("Enter your passphrase to unlock your journal.")
-            font.pixelSize: 13
+            text: qsTr("Enter your passphrase to unlock.")
+            font.family: theme.monoFont
+            font.pixelSize: 12
             color: root.mutedText
             wrapMode: Text.Wrap
         }
 
-        TextField {
-            id: passphraseField
-            objectName: "unlockPassphraseField"
+        Rectangle {
             Layout.fillWidth: true
-            echoMode: TextInput.Password
-            placeholderText: qsTr("Passphrase")
-            Material.roundedScale: theme.radius
-            onAccepted: unlockBtn.clicked()
+            Layout.preferredHeight: 36
+            color: "transparent"
+            border.color: passphraseField.activeFocus ? root.mutedText : root.borderSubtle
+            radius: Math.min(3, theme.radius)
+
+            TextInput {
+                id: passphraseField
+                objectName: "unlockPassphraseField"
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                verticalAlignment: Text.AlignVCenter
+                echoMode: TextInput.Password
+                color: theme.foreground
+                font.family: theme.monoFont
+                font.pixelSize: 13
+                clip: true
+                onAccepted: {
+                    if (backend.unlockVault(passphraseField.text))
+                        passphraseField.text = ""
+                }
+
+                Label {
+                    anchors.fill: parent
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Passphrase")
+                    color: root.faintText
+                    font: passphraseField.font
+                    visible: passphraseField.text.length === 0
+                }
+            }
         }
 
-        Button {
-            id: unlockBtn
+        Rectangle {
             objectName: "unlockButton"
             Layout.fillWidth: true
-            text: qsTr("Unlock")
-            highlighted: true
-            Material.roundedScale: theme.radius
-            onClicked: {
-                if (backend.unlockVault(passphraseField.text))
-                    passphraseField.text = ""
-            }
+            Layout.preferredHeight: 34
+            radius: Math.min(3, theme.radius)
+            color: unlockHover.hovered ? root.surfaceAlt : "transparent"
+            border.color: unlockHover.hovered ? theme.foreground : root.mutedText
 
-            contentItem: Label {
-                text: unlockBtn.text
-                font: unlockBtn.font
-                color: theme.accentForeground
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
+            HoverHandler { id: unlockHover }
+            Label {
+                anchors.centerIn: parent
+                text: qsTr("Unlock")
+                font.family: theme.monoFont
+                font.pixelSize: 12
+                color: theme.foreground
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (backend.unlockVault(passphraseField.text))
+                        passphraseField.text = ""
+                }
             }
         }
     }
