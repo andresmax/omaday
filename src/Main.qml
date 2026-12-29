@@ -147,30 +147,49 @@ ApplicationWindow {
                         anchors.fill: parent
                         spacing: 0
 
-                        Sidebar {
-                            id: sidebar
-                            objectName: "sidebar"
-                            visible: backend.sidebarVisible
-                            Layout.preferredWidth: 236
+                        // Smoothly animated collapsible sidebar container (fixed inner width prevents text squish).
+                        Item {
+                            Layout.preferredWidth: backend.sidebarVisible ? 236 : 0
                             Layout.fillHeight: true
-                            surfaceAlt: win.surfaceAlt
-                            borderSubtle: win.borderSubtle
-                            mutedText: win.mutedText
-                            faintText: win.faintText
-                            onSettingsRequested: function(section) {
-                                settingsView.activeSection = section
-                                win.settingsOpen = true
+                            clip: true
+
+                            Behavior on Layout.preferredWidth {
+                                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
                             }
-                            onDeleteEntryRequested: function(entryId) {
-                                win.askDeleteEntry(entryId)
+
+                            Sidebar {
+                                id: sidebar
+                                objectName: "sidebar"
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                                anchors.right: parent.right
+                                width: 236
+                                opacity: backend.sidebarVisible ? 1.0 : 0.0
+                                surfaceAlt: win.surfaceAlt
+                                borderSubtle: win.borderSubtle
+                                mutedText: win.mutedText
+                                faintText: win.faintText
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                                }
+
+                                onSettingsRequested: function(section) {
+                                    settingsView.activeSection = section
+                                    win.settingsOpen = true
+                                }
+                                onDeleteEntryRequested: function(entryId) {
+                                    win.askDeleteEntry(entryId)
+                                }
                             }
                         }
 
                         Rectangle {
-                            visible: backend.sidebarVisible
-                            Layout.preferredWidth: 1
+                            Layout.preferredWidth: backend.sidebarVisible ? 1 : 0
                             Layout.fillHeight: true
                             color: win.borderSubtle
+                            opacity: backend.sidebarVisible ? 1.0 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: 140 } }
                         }
 
                         EditorPane {

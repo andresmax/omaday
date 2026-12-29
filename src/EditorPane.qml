@@ -94,17 +94,18 @@ Item {
         RowLayout {
             id: footerBar
             Layout.fillWidth: true
-            Layout.leftMargin: 16
+            Layout.leftMargin: 14
             Layout.rightMargin: 16
-            Layout.bottomMargin: 12
-            Layout.preferredHeight: 22
-            spacing: 12
+            Layout.bottomMargin: 10
+            Layout.preferredHeight: 24
+            spacing: 10
 
-            // Minimal Lucide sidebar toggle.
+            // Minimal Lucide sidebar toggle with hover pill.
             ToolButton {
+                id: toggleSidebarBtn
                 objectName: "toggleSidebarButton"
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
                 padding: 0
                 topInset: 0
                 bottomInset: 0
@@ -112,7 +113,13 @@ Item {
                 rightInset: 0
                 focusPolicy: Qt.NoFocus
                 display: AbstractButton.IconOnly
-                background: null
+                background: Rectangle {
+                    radius: Math.min(4, Math.max(3, theme.radius))
+                    color: toggleSidebarBtn.hovered
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                        : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+                }
                 icon.source: "qrc:/icons/panel-left.svg"
                 icon.width: 14
                 icon.height: 14
@@ -120,6 +127,10 @@ Item {
                 onClicked: backend.sidebarVisible = !backend.sidebarVisible
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                ToolTip.visible: hovered
+                ToolTip.delay: 500
+                ToolTip.text: qsTr("Toggle sidebar")
             }
 
             // Date only — clicking opens the calendar popover right above it.

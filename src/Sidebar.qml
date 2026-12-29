@@ -361,20 +361,20 @@ Item {
             }
         }
 
-        // Bottom-left quiet Lucide icon strip: settings cog, cloud (with sync states), optional lock.
+        // Bottom-left quiet Lucide icon strip: tight cluster with subtle hover pills.
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 14
-            Layout.rightMargin: 14
-            Layout.bottomMargin: 12
-            Layout.preferredHeight: 22
-            spacing: 10
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 10
+            Layout.preferredHeight: 24
+            spacing: 2
 
             ToolButton {
                 id: settingsBtn
                 objectName: "settingsButton"
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
                 padding: 0
                 topInset: 0
                 bottomInset: 0
@@ -382,7 +382,13 @@ Item {
                 rightInset: 0
                 focusPolicy: Qt.NoFocus
                 display: AbstractButton.IconOnly
-                background: null
+                background: Rectangle {
+                    radius: Math.min(4, Math.max(3, theme.radius))
+                    color: settingsBtn.hovered
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                        : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+                }
                 icon.source: "qrc:/icons/settings.svg"
                 icon.width: 14
                 icon.height: 14
@@ -399,8 +405,8 @@ Item {
             ToolButton {
                 id: cloudBtn
                 objectName: "cloudSyncButton"
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
                 padding: 0
                 topInset: 0
                 bottomInset: 0
@@ -408,8 +414,14 @@ Item {
                 rightInset: 0
                 focusPolicy: Qt.NoFocus
                 display: AbstractButton.IconOnly
-                background: null
                 enabled: !backend.syncing
+                background: Rectangle {
+                    radius: Math.min(4, Math.max(3, theme.radius))
+                    color: cloudBtn.hovered
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                        : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+                }
                 icon.source: backend.syncing ? "qrc:/icons/cloud-sync.svg"
                     : !backend.syncConfigured ? "qrc:/icons/cloud-off.svg"
                     : backend.syncState === "synced" ? "qrc:/icons/cloud-check.svg"
@@ -442,9 +454,10 @@ Item {
             }
 
             ToolButton {
+                id: lockBtn
                 visible: backend.encrypted
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
                 padding: 0
                 topInset: 0
                 bottomInset: 0
@@ -452,7 +465,13 @@ Item {
                 rightInset: 0
                 focusPolicy: Qt.NoFocus
                 display: AbstractButton.IconOnly
-                background: null
+                background: Rectangle {
+                    radius: Math.min(4, Math.max(3, theme.radius))
+                    color: lockBtn.hovered
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                        : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+                }
                 icon.source: "qrc:/icons/lock.svg"
                 icon.width: 14
                 icon.height: 14
