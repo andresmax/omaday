@@ -12,7 +12,9 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QPointer>
+#include <QRandomGenerator>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTextDocument>
 #include <QThread>
@@ -148,6 +150,7 @@ Backend::Backend(const QString &vaultPath, const QString &configPath,
     // Desktop app always requires the passphrase on launch rather than
     // auto-unlocking from the session keyring.
     m_vault.setUseSessionKeyring(false);
+    m_promptIndex = static_cast<int>(QDate::currentDate().toJulianDay() % 16);
 
     const QString effectiveVault = !m_vaultOverride.isEmpty()
         ? m_vaultOverride
@@ -274,6 +277,226 @@ void Backend::setSidebarWide(bool wide) {
     emit uiConfigChanged();
 }
 
+void Backend::setHomeOpen(bool open) {
+    if (m_homeOpen == open)
+        return;
+    if (open)
+        flushPendingSave();
+    m_homeOpen = open;
+    emit homeChanged();
+}
+
+void Backend::openHome() {
+    setHomeOpen(true);
+}
+
+QString Backend::homeDateText() const {
+    return QLocale().toString(QDate::currentDate(), "dddd, MMMM d");
+}
+
+QString Backend::currentPrompt() const {
+    const QStringList prompts = {
+        tr("What stood out about today?"),
+        tr("What felt heavier than it needed to lately?"),
+        tr("What is something you changed your mind about recently?"),
+        tr("What gave you energy today, and what drained it?"),
+        tr("What do you want to remember about this week a year from now?"),
+        tr("Who crossed your mind today, and why?"),
+        tr("What small detail from today is worth keeping?"),
+        tr("What are you putting off right now?"),
+        tr("What worked surprisingly well today?"),
+        tr("What question have you been sitting with lately?"),
+        tr("What does a good next week look like?"),
+        tr("What felt quietly meaningful today?"),
+        tr("Where did your attention go today?"),
+        tr("What would you tell yourself a year ago?"),
+        tr("What are you grateful for right now?"),
+        tr("What is one thing you want to simplify?")
+    };
+    const int idx = ((m_promptIndex % prompts.size()) + prompts.size()) % prompts.size();
+    return prompts.at(idx);
+}
+
+void Backend::shufflePrompt() {
+    m_promptIndex = (m_promptIndex + 1) % 16;
+    emit homeChanged();
+}
+
+void Backend::startEntryFromPrompt() {
+    if (m_vault.isLocked())
+        return;
+    flushPendingSave();
+    QString err;
+    const QString body = "# " + currentPrompt() + "\n\n";
+    const Entry created = m_vault.createEntry(body, {}, {}, {}, &err);
+    if (created.id.isEmpty()) {
+        setError(err);
+        return;
+    }
+    m_selectedId = created.id;
+    m_current = created;
+    m_dirty = false;
+    m_homeOpen = false;
+    m_saveState = "saved";
+    emit saveStateChanged();
+    emit homeChanged();
+    emit selectionChanged();
+    emit currentStatsChanged();
+    emit focusEditorRequested();
+}
+
+void Backend::shuffleArchiveMemory() {
+    rebuildHomeData(true);
+}
+
+void Backend::reflectOnEntry(const QString &entryId) {
+    if (m_vault.isLocked() || entryId.isEmpty() || !m_vault.hasEntry(entryId))
+        return;
+    flushPendingSave();
+    const Entry source = m_vault.entry(entryId);
+    const QString dateLabel = QLocale().toString(source.created.toLocalTime().date(), "MMM d, yyyy");
+    const QString title = source.title();
+    QString quote = "> " + tr("From %1").arg(dateLabel);
+    if (!title.isEmpty())
+        quote += " — " + title;
+    quote += "\n\n";
+
+    QString err;
+    const Entry created = m_vault.createEntry(quote, {}, {}, {}, &err);
+    if (created.id.isEmpty()) {
+        setError(err);
+        return;
+    }
+    m_selectedId = created.id;
+    m_current = created;
+    m_dirty = false;
+    m_homeOpen = false;
+    m_saveState = "saved";
+    emit saveStateChanged();
+    emit homeChanged();
+    emit selectionChanged();
+    emit currentStatsChanged();
+    emit focusEditorRequested();
+}
+
+QVariantMap Backend::formatMemoryItem(const Entry &entry, const QDate &today) const {
+    const QDate date = entry.created.toLocalTime().date();
+    const QLocale loc;
+    QVariantMap item;
+    item.insert("id", entry.id);
+    item.insert("year", date.year());
+    item.insert("yearsAgo", std::max(0, today.year() - date.year()));
+    item.insert("dateLabel", loc.toString(date, "MMM d, yyyy"));
+    item.insert("title", entry.title());
+    item.insert("preview", entry.preview());
+    return item;
+}
+
+void Backend::rebuildHomeData(bool reseedArchive) {
+    const QDate today = QDate::currentDate();
+    m_firstEntryYear = 0;
+    m_onThisDayEntries.clear();
+    m_onThisDayIsWeekFallback = false;
+
+    if (m_vault.isLocked() || m_allEntries.isEmpty()) {
+        m_archiveMemoryId.clear();
+        m_archiveMemory.clear();
+        emit homeChanged();
+        return;
+    }
+
+    QList<Entry> exactDay;
+    struct Nearby {
+        int distance;
+        Entry entry;
+    };
+    QList<Nearby> nearbyDay;
+
+    for (const Entry &e : m_allEntries) {
+        if (!e.created.isValid())
+            continue;
+        const QDate d = e.created.toLocalTime().date();
+        if (m_firstEntryYear == 0 || d.year() < m_firstEntryYear)
+            m_firstEntryYear = d.year();
+        if (d.year() >= today.year())
+            continue;
+        if (d.month() == today.month() && d.day() == today.day()) {
+            exactDay.append(e);
+        } else {
+            // Circular day-of-year distance handles year boundaries (e.g. Dec 29 <-> Jan 1).
+            const int diff = std::abs(d.dayOfYear() - today.dayOfYear());
+            const int dist = std::min(diff, 365 - diff);
+            if (dist <= 3)
+                nearbyDay.append({dist, e});
+        }
+    }
+
+    QSet<QString> shownIds;
+    if (!exactDay.isEmpty()) {
+        std::sort(exactDay.begin(), exactDay.end(), [](const Entry &a, const Entry &b) {
+            return a.created > b.created;
+        });
+        for (const Entry &e : exactDay) {
+            m_onThisDayEntries.append(formatMemoryItem(e, today));
+            shownIds.insert(e.id);
+        }
+    } else if (!nearbyDay.isEmpty()) {
+        std::sort(nearbyDay.begin(), nearbyDay.end(), [](const Nearby &a, const Nearby &b) {
+            if (a.distance != b.distance)
+                return a.distance < b.distance;
+            return a.entry.created > b.entry.created;
+        });
+        m_onThisDayIsWeekFallback = true;
+        for (int i = 0; i < std::min<int>(nearbyDay.size(), 4); ++i) {
+            m_onThisDayEntries.append(formatMemoryItem(nearbyDay.at(i).entry, today));
+            shownIds.insert(nearbyDay.at(i).entry.id);
+        }
+    }
+
+    // Keep the currently displayed archive memory stable unless shuffling or it vanished.
+    if (!reseedArchive && !m_archiveMemoryId.isEmpty() && !shownIds.contains(m_archiveMemoryId)
+        && m_vault.hasEntry(m_archiveMemoryId)) {
+        m_archiveMemory = formatMemoryItem(m_vault.entry(m_archiveMemoryId), today);
+        emit homeChanged();
+        return;
+    }
+
+    // Prefer entries older than 60 days; fall back to any entry not already in On This Day.
+    QList<Entry> oldPool;
+    QList<Entry> anyPool;
+    const QDate cutoff = today.addDays(-60);
+    for (const Entry &e : m_allEntries) {
+        if (shownIds.contains(e.id) || e.body.trimmed().isEmpty())
+            continue;
+        anyPool.append(e);
+        if (e.created.isValid() && e.created.toLocalTime().date() <= cutoff)
+            oldPool.append(e);
+    }
+
+    const QList<Entry> &pool = !oldPool.isEmpty() ? oldPool : anyPool;
+    if (pool.isEmpty()) {
+        m_archiveMemoryId.clear();
+        m_archiveMemory.clear();
+    } else {
+        int chosen = 0;
+        if (reseedArchive && pool.size() > 1) {
+            // Avoid picking the same entry twice in a row when shuffling.
+            QList<int> indices;
+            for (int i = 0; i < pool.size(); ++i) {
+                if (pool.at(i).id != m_archiveMemoryId)
+                    indices.append(i);
+            }
+            chosen = indices.at(QRandomGenerator::global()->bounded(indices.size()));
+        } else {
+            chosen = static_cast<int>(today.toJulianDay() % pool.size());
+        }
+        m_archiveMemoryId = pool.at(chosen).id;
+        m_archiveMemory = formatMemoryItem(pool.at(chosen), today);
+    }
+
+    emit homeChanged();
+}
+
 void Backend::setGitAutoSync(bool enabled) {
     if (m_gitAutoSync == enabled)
         return;
@@ -311,6 +534,7 @@ void Backend::refreshEntries() {
     }
 
     rebuildFilteredList();
+    rebuildHomeData(false);
 }
 
 void Backend::rebuildFilteredList() {
@@ -375,15 +599,17 @@ void Backend::newEntry() {
     m_selectedId = created.id;
     m_current = created;
     m_dirty = false;
+    m_homeOpen = false;
     m_saveState = "saved";
     emit saveStateChanged();
+    emit homeChanged();
     emit selectionChanged();
     emit currentStatsChanged();
     emit focusEditorRequested();
 }
 
 void Backend::selectEntry(const QString &id) {
-    if (m_vault.isLocked() || id.isEmpty() || id == m_selectedId)
+    if (m_vault.isLocked() || id.isEmpty() || (id == m_selectedId && !m_homeOpen))
         return;
     flushPendingSave();
     if (!m_vault.hasEntry(id))
@@ -391,8 +617,12 @@ void Backend::selectEntry(const QString &id) {
     m_selectedId = id;
     m_current = m_vault.entry(id);
     m_dirty = false;
+    const bool leavingHome = m_homeOpen;
+    m_homeOpen = false;
     m_saveState = "saved";
     emit saveStateChanged();
+    if (leavingHome)
+        emit homeChanged();
     emit selectionChanged();
     emit currentStatsChanged();
 }
@@ -606,7 +836,9 @@ bool Backend::unlockVault(const QString &passphrase) {
         return false;
     }
     clearError();
+    m_homeOpen = true;
     refreshEntries();
+    emit homeChanged();
     return true;
 }
 
@@ -748,6 +980,7 @@ void Backend::syncNow() {
 
 void Backend::refreshLocaleFormatting() {
     rebuildFilteredList();
+    rebuildHomeData(false);
 }
 
 void Backend::pickDayOneImport() {

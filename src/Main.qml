@@ -52,6 +52,14 @@ ApplicationWindow {
         enabled: !backend.locked && !win.settingsOpen
         onActivated: backend.sidebarVisible = !backend.sidebarVisible
     }
+    Shortcut {
+        sequence: "Ctrl+H"
+        enabled: !backend.locked
+        onActivated: {
+            win.settingsOpen = false
+            backend.openHome()
+        }
+    }
     Shortcut { sequence: "Alt+Up"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(-1) }
     Shortcut { sequence: "Alt+Down"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(1) }
     Shortcut { sequence: "Ctrl+L"; enabled: backend.encrypted && !backend.locked; onActivated: { win.settingsOpen = false; backend.lockVault() } }
@@ -67,7 +75,7 @@ ApplicationWindow {
             }
         }
     }
-    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && backend.hasSelectedEntry; onActivated: win.askDeleteEntry(backend.selectedEntryId) }
+    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && !backend.homeOpen && backend.hasSelectedEntry; onActivated: win.askDeleteEntry(backend.selectedEntryId) }
     Shortcut { sequence: "Ctrl+,"; enabled: !backend.locked; onActivated: win.settingsOpen = !win.settingsOpen }
     Shortcut {
         sequence: "Escape"
@@ -226,15 +234,28 @@ ApplicationWindow {
                             }
                         }
 
-                        EditorPane {
-                            id: editorPane
-                            objectName: "editorPane"
+                        StackLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            surfaceAlt: win.surfaceAlt
-                            borderSubtle: win.borderSubtle
-                            mutedText: win.mutedText
-                            faintText: win.faintText
+                            currentIndex: backend.homeOpen ? 0 : 1
+
+                            HomeView {
+                                id: homeView
+                                objectName: "homeView"
+                                surfaceAlt: win.surfaceAlt
+                                borderSubtle: win.borderSubtle
+                                mutedText: win.mutedText
+                                faintText: win.faintText
+                            }
+
+                            EditorPane {
+                                id: editorPane
+                                objectName: "editorPane"
+                                surfaceAlt: win.surfaceAlt
+                                borderSubtle: win.borderSubtle
+                                mutedText: win.mutedText
+                                faintText: win.faintText
+                            }
                         }
                     }
                 }

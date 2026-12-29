@@ -1040,6 +1040,7 @@ Item {
                                 Repeater {
                                     model: [
                                         { keys: "Ctrl+N", action: qsTr("New entry") },
+                                        { keys: "Ctrl+H", action: qsTr("Home") },
                                         { keys: "Ctrl+\\", action: qsTr("Toggle sidebar") },
                                         { keys: "Alt+Up / Down", action: qsTr("Previous or next entry") },
                                         { keys: "Ctrl+Shift+S", action: qsTr("Sync now") },

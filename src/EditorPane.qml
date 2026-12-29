@@ -28,6 +28,7 @@ Item {
             root.loadCurrentEntryIntoEditor()
         }
         function onFocusEditorRequested() {
+            editor.cursorPosition = editor.length
             editor.forceActiveFocus()
         }
     }

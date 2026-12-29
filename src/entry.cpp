@@ -87,10 +87,17 @@ QString Entry::preview() const {
             continue;
         }
         parts.append(line);
-        if (parts.join(' ').size() >= 140)
+        if (parts.join(' ').size() > 260)
             break;
     }
-    return parts.join(' ').left(140);
+    QString joined = parts.join(' ');
+    if (joined.size() > 260) {
+        qsizetype cut = joined.lastIndexOf(' ', 259);
+        if (cut < 120)
+            cut = 259;
+        joined = joined.left(cut).trimmed() + QStringLiteral("…");
+    }
+    return joined;
 }
 
 int Entry::wordCount() const {

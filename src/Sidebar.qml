@@ -43,7 +43,7 @@ Item {
             Layout.leftMargin: 12
             Layout.rightMargin: 12
             Layout.topMargin: 14
-            Layout.bottomMargin: 8
+            Layout.bottomMargin: 6
             Layout.preferredHeight: newEntryLabel.implicitHeight + 14
             radius: Math.min(6, theme.radius)
             color: newEntryHover.hovered
@@ -90,6 +90,64 @@ Item {
             }
         }
 
+        // Top sidebar item: Home (daily prompt, On This Day, and archive memories).
+        Rectangle {
+            objectName: "homeNavButton"
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 6
+            Layout.preferredHeight: 30
+            radius: Math.min(6, theme.radius)
+            color: backend.homeOpen
+                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.07)
+                : (homeNavHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04) : "transparent")
+            Behavior on color { ColorAnimation { duration: 90 } }
+
+            HoverHandler { id: homeNavHover }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 8
+
+                ToolButton {
+                    Layout.preferredWidth: 13
+                    Layout.preferredHeight: 13
+                    padding: 0
+                    topInset: 0
+                    bottomInset: 0
+                    leftInset: 0
+                    rightInset: 0
+                    enabled: false
+                    display: AbstractButton.IconOnly
+                    background: null
+                    icon.source: "qrc:/icons/home.svg"
+                    icon.width: 13
+                    icon.height: 13
+                    icon.color: backend.homeOpen || homeNavHover.hovered ? theme.foreground : root.mutedText
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Home")
+                    font.family: theme.monoFont
+                    font.pixelSize: theme.textSize
+                    font.weight: backend.homeOpen ? Font.Medium : Font.Normal
+                    color: backend.homeOpen ? theme.foreground
+                         : homeNavHover.hovered ? theme.foreground : root.rowIdleText
+                    elide: Text.ElideRight
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: backend.openHome()
+            }
+        }
+
         // Entry list grouped by month — compact rhythm matching max.notes.
         Item {
             Layout.fillWidth: true
@@ -131,7 +189,7 @@ Item {
                 delegate: Rectangle {
                     id: rowItem
                     required property var modelData
-                    readonly property bool isCurrent: modelData.id === backend.selectedEntryId
+                    readonly property bool isCurrent: !backend.homeOpen && modelData.id === backend.selectedEntryId
 
                     width: ListView.view.width
                     height: rowCol.implicitHeight + 12

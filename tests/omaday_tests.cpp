@@ -233,6 +233,67 @@ private slots:
         QCOMPARE(reopened.totalEntryCount(), 1);
     }
 
+    void homeSurfacesOnThisDayArchiveAndPrompts() {
+        QTemporaryDir dir;
+        MemoryKeyring keyring;
+        Backend backend(dir.path() + "/vault", dir.path() + "/config.json", &keyring);
+        QVERIFY(backend.homeOpen());
+
+        const QDate today = QDate::currentDate();
+        const QDateTime nowDt(today, QTime(10, 0));
+
+        // Seed entries across past years: exact On This Day (2024 & 2021) + older archive entries.
+        const Entry e2024 = backend.vault()->createEntry("# Winter cabin\n\nSnow fell all afternoon.", {"winter"}, {}, nowDt.addYears(-2));
+        const Entry e2021 = backend.vault()->createEntry("# Late train\n\nRead three chapters on the way home.", {}, {}, nowDt.addYears(-5));
+        const Entry eArch1 = backend.vault()->createEntry("# Summer hike\n\nCloudless sky over the ridge.", {}, {}, nowDt.addMonths(-8));
+        const Entry eArch2 = backend.vault()->createEntry("# Coffee notes\n\nDialed in the new roast.", {}, {}, nowDt.addMonths(-14));
+        QVERIFY(!e2024.id.isEmpty() && !e2021.id.isEmpty() && !eArch1.id.isEmpty() && !eArch2.id.isEmpty());
+
+        QCOMPARE(backend.firstEntryYear(), today.year() - 5);
+        QVERIFY(!backend.onThisDayIsWeekFallback());
+        QCOMPARE(backend.onThisDayEntries().size(), 2);
+        QCOMPARE(backend.onThisDayEntries().at(0).toMap().value("year").toInt(), today.year() - 2);
+        QCOMPARE(backend.onThisDayEntries().at(1).toMap().value("year").toInt(), today.year() - 5);
+
+        // Archive memory picks from the non-On-This-Day pool and shuffles to a different entry.
+        QVERIFY(backend.hasArchiveMemory());
+        const QString firstArchId = backend.archiveMemory().value("id").toString();
+        QVERIFY(firstArchId == eArch1.id || firstArchId == eArch2.id);
+        backend.shuffleArchiveMemory();
+        QVERIFY(backend.archiveMemory().value("id").toString() != firstArchId);
+
+        // Shuffling prompt changes it; starting from prompt creates an entry and leaves Home.
+        const QString p1 = backend.currentPrompt();
+        backend.shufflePrompt();
+        QVERIFY(backend.currentPrompt() != p1);
+        const QString p2 = backend.currentPrompt();
+        backend.startEntryFromPrompt();
+        QVERIFY(!backend.homeOpen());
+        QVERIFY(backend.currentBody().startsWith("# " + p2));
+
+        // Returning to Home and reflecting on a memory creates a quoted entry and leaves Home.
+        backend.openHome();
+        QVERIFY(backend.homeOpen());
+        backend.reflectOnEntry(e2024.id);
+        QVERIFY(!backend.homeOpen());
+        QVERIFY(backend.currentBody().contains("Winter cabin"));
+        QVERIFY(backend.currentBody().startsWith("> From "));
+
+        // Selecting the already-selected entry from Home still leaves Home.
+        const QString selId = backend.selectedEntryId();
+        backend.openHome();
+        QVERIFY(backend.homeOpen());
+        backend.selectEntry(selId);
+        QVERIFY(!backend.homeOpen());
+
+        // Week fallback when no exact-day prior-year entry exists.
+        QTemporaryDir dir2;
+        Backend weekBackend(dir2.path() + "/vault", dir2.path() + "/config.json", &keyring);
+        weekBackend.vault()->createEntry("# Two days earlier last year\n\nQuiet morning.", {}, {}, nowDt.addYears(-1).addDays(-2));
+        QVERIFY(weekBackend.onThisDayIsWeekFallback());
+        QCOMPARE(weekBackend.onThisDayEntries().size(), 1);
+    }
+
     void entryRoundTripsMarkdownFrontmatter() {
         Entry e = Entry::createNew("# Morning coffee\n\nWatched the clouds roll over the valley.",
                                    {"#Morning", "medellin", "MORNING", "  ideas  "},
@@ -739,10 +800,12 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
-        // Create a new entry with Ctrl+N and verify editor + word count update.
+        // Starts on Home, Ctrl+N opens editor, Ctrl+H returns to Home.
+        QVERIFY(backend.homeOpen());
         QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
         QTRY_COMPARE(backend.totalEntryCount(), 1);
         QVERIFY(backend.hasSelectedEntry());
+        QVERIFY(!backend.homeOpen());
 
         auto *editor = item(window->contentItem(), "editor");
         QVERIFY(editor);
@@ -751,6 +814,9 @@ private slots:
         auto *wordCount = item(window->contentItem(), "wordCountLabel");
         QVERIFY(wordCount);
         QTRY_COMPARE(wordCount->property("text").toString(), QString("6 Words"));
+
+        QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+        QTRY_VERIFY(backend.homeOpen());
 
         // Toggle sidebar with Ctrl+\.
         QVERIFY(backend.sidebarVisible());

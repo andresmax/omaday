@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="Sidebar.qml">Sidebar.qml</file>
+        <file alias="HomeView.qml">HomeView.qml</file>
         <file alias="EditorPane.qml">EditorPane.qml</file>
         <file alias="CalendarPopup.qml">CalendarPopup.qml</file>
         <file alias="IconButton.qml">IconButton.qml</file>
@@ -16,10 +17,12 @@
         <file alias="icons/cloud-off.svg">icons/cloud-off.svg</file>
         <file alias="icons/cloud-sync.svg">icons/cloud-sync.svg</file>
         <file alias="icons/cloud-check.svg">icons/cloud-check.svg</file>
+        <file alias="icons/home.svg">icons/home.svg</file>
         <file alias="icons/lock.svg">icons/lock.svg</file>
         <file alias="icons/panel-left.svg">icons/panel-left.svg</file>
         <file alias="icons/plus.svg">icons/plus.svg</file>
         <file alias="icons/settings.svg">icons/settings.svg</file>
+        <file alias="icons/shuffle.svg">icons/shuffle.svg</file>
         <file alias="icons/trash.svg">icons/trash.svg</file>
         <file alias="icons/x.svg">icons/x.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>

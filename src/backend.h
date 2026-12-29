@@ -39,6 +39,16 @@ class Backend : public QObject {
     Q_PROPERTY(bool sidebarVisible READ sidebarVisible WRITE setSidebarVisible NOTIFY uiConfigChanged)
     Q_PROPERTY(bool sidebarWide READ sidebarWide WRITE setSidebarWide NOTIFY uiConfigChanged)
 
+    // Home screen: daily prompt, On This Day memories, and random archive resurfacing.
+    Q_PROPERTY(bool homeOpen READ homeOpen WRITE setHomeOpen NOTIFY homeChanged)
+    Q_PROPERTY(QString homeDateText READ homeDateText NOTIFY homeChanged)
+    Q_PROPERTY(int firstEntryYear READ firstEntryYear NOTIFY entriesChanged)
+    Q_PROPERTY(QString currentPrompt READ currentPrompt NOTIFY homeChanged)
+    Q_PROPERTY(QVariantList onThisDayEntries READ onThisDayEntries NOTIFY homeChanged)
+    Q_PROPERTY(bool onThisDayIsWeekFallback READ onThisDayIsWeekFallback NOTIFY homeChanged)
+    Q_PROPERTY(QVariantMap archiveMemory READ archiveMemory NOTIFY homeChanged)
+    Q_PROPERTY(bool hasArchiveMemory READ hasArchiveMemory NOTIFY homeChanged)
+
     Q_PROPERTY(bool encrypted READ encrypted NOTIFY vaultStateChanged)
     Q_PROPERTY(bool locked READ locked NOTIFY vaultStateChanged)
     Q_PROPERTY(bool writtenToday READ writtenToday NOTIFY entriesChanged)
@@ -103,6 +113,16 @@ public:
     bool sidebarWide() const { return m_sidebarWide; }
     void setSidebarWide(bool wide);
 
+    bool homeOpen() const { return m_homeOpen; }
+    void setHomeOpen(bool open);
+    QString homeDateText() const;
+    int firstEntryYear() const { return m_firstEntryYear; }
+    QString currentPrompt() const;
+    QVariantList onThisDayEntries() const { return m_onThisDayEntries; }
+    bool onThisDayIsWeekFallback() const { return m_onThisDayIsWeekFallback; }
+    QVariantMap archiveMemory() const { return m_archiveMemory; }
+    bool hasArchiveMemory() const { return !m_archiveMemory.isEmpty(); }
+
     bool encrypted() const { return m_vault.isEncrypted(); }
     bool locked() const { return m_vault.isLocked(); }
     bool writtenToday() const { return !m_vault.isLocked() && m_vault.writtenToday(); }
@@ -131,6 +151,11 @@ public:
     bool importError() const { return m_importError; }
 
     Q_INVOKABLE void newEntry();
+    Q_INVOKABLE void openHome();
+    Q_INVOKABLE void shufflePrompt();
+    Q_INVOKABLE void startEntryFromPrompt();
+    Q_INVOKABLE void shuffleArchiveMemory();
+    Q_INVOKABLE void reflectOnEntry(const QString &entryId);
     Q_INVOKABLE void selectEntry(const QString &id);
     Q_INVOKABLE void selectRelative(int delta);
     Q_INVOKABLE void updateCurrentBody(const QString &rawText);
@@ -176,6 +201,7 @@ signals:
     void currentStatsChanged();
     void filterChanged();
     void uiConfigChanged();
+    void homeChanged();
     void vaultStateChanged();
     void saveStateChanged();
     void errorChanged();
@@ -190,6 +216,8 @@ private:
     void saveConfig() const;
     void refreshEntries();
     void rebuildFilteredList();
+    void rebuildHomeData(bool reseedArchive = false);
+    QVariantMap formatMemoryItem(const Entry &entry, const QDate &today) const;
     void setError(const QString &message);
     void scheduleSave();
     void commitCurrentSave();
@@ -215,6 +243,13 @@ private:
     QString m_activeTag;
     bool m_sidebarVisible = true;
     bool m_sidebarWide = false;
+    bool m_homeOpen = true;
+    int m_firstEntryYear = 0;
+    int m_promptIndex = 0;
+    QVariantList m_onThisDayEntries;
+    bool m_onThisDayIsWeekFallback = false;
+    QString m_archiveMemoryId;
+    QVariantMap m_archiveMemory;
     QString m_saveState = "idle";
     QString m_errorMessage;
 
