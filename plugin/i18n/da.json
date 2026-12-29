@@ -1,31 +1,19 @@
 {
-  "tooltip.empty": "Omaday — intet indlæg i dag endnu (klik for at skrive, højreklik for at åbne)",
+  "tooltip.empty": "Omaday — klik for at skrive, højreklik for at åbne",
   "tooltip.written": "Omaday — skrevet i dag",
   "tooltip.writtenStreak": {
     "one": "Omaday — %1 dags stime",
     "other": "Omaday — %1 dages stime"
   },
   "tooltip.locked": "Omaday — boks låst",
-  "streak": {
-    "one": "%1d",
-    "other": "%1d"
-  },
-  "action.sync": "synk",
+  "title.newEntry": "Nyt dagbogsindlæg",
   "action.open": "åbn",
   "action.save": "gem",
   "action.unlock": "lås op",
   "locked.prompt": "Boks låst",
   "locked.placeholder": "adgangskode",
   "placeholder.entry": "# Begynd at skrive",
-  "placeholder.location": "sted",
-  "placeholder.tags": "#tags",
-  "mode.append": "i dag",
-  "mode.new": "ny",
-  "status.syncing": "synkroniserer…",
-  "notice.savedToday": "gemt",
-  "notice.savedNew": "gemt",
-  "notice.synced": "synkroniseret",
+  "notice.saved": "gemt",
   "error.save": "kunne ikke gemme",
-  "error.unlock": "forkert adgangskode",
-  "error.sync": "synk fejlede"
+  "error.unlock": "forkert adgangskode"
 }

@@ -1,31 +1,19 @@
 {
-  "tooltip.empty": "Omaday — no entry yet today (click to write, right-click to open)",
+  "tooltip.empty": "Omaday — click to write, right-click to open",
   "tooltip.written": "Omaday — written today",
   "tooltip.writtenStreak": {
     "one": "Omaday — %1 day streak",
     "other": "Omaday — %1 day streak"
   },
   "tooltip.locked": "Omaday — vault locked",
-  "streak": {
-    "one": "%1d",
-    "other": "%1d"
-  },
-  "action.sync": "sync",
+  "title.newEntry": "New Journal Entry",
   "action.open": "open",
   "action.save": "save",
   "action.unlock": "unlock",
   "locked.prompt": "Vault locked",
   "locked.placeholder": "passphrase",
   "placeholder.entry": "# Start writing",
-  "placeholder.location": "location",
-  "placeholder.tags": "#tags",
-  "mode.append": "today",
-  "mode.new": "new",
-  "status.syncing": "syncing…",
-  "notice.savedToday": "saved",
-  "notice.savedNew": "saved",
-  "notice.synced": "synced",
+  "notice.saved": "saved",
   "error.save": "save failed",
-  "error.unlock": "wrong passphrase",
-  "error.sync": "sync failed"
+  "error.unlock": "wrong passphrase"
 }

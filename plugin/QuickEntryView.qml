@@ -8,8 +8,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Minimalist Omawrite-style quick-capture panel: pure monochrome typography,
-// borderless writing canvas, and quiet metadata tucked into the bottom bar.
+// Ultra-minimal quick-capture panel: "New Journal Entry" + open at top,
+// pure borderless writing canvas, and quiet save at the bottom-right.
 Item {
   id: root
 
@@ -32,7 +32,6 @@ Item {
   readonly property color faint: Qt.rgba(fg.r, fg.g, fg.b, 0.28)
   readonly property color hairline: Qt.rgba(fg.r, fg.g, fg.b, 0.10)
 
-  property bool forceNewEntry: false
   property bool busy: false
   property string notice: ""
   property bool noticeIsError: false
@@ -65,16 +64,8 @@ Item {
   function submitQuickEntry() {
     const body = entryInput.text.trim()
     if (!body || busy) return
-    const cmd = [root.omadayBin, "quick", "--json", "--text", body]
-    if (tagsInput.text.trim() !== "") {
-      cmd.push("--tags")
-      cmd.push(tagsInput.text.trim())
-    }
-    if (root.forceNewEntry)
-      cmd.push("--new")
-
     busy = true
-    saveProc.command = cmd
+    saveProc.command = [root.omadayBin, "quick", "--new", "--json", "--text", body]
     saveProc.running = true
   }
 
@@ -85,14 +76,6 @@ Item {
     unlockProc.pendingPass = pass
     unlockProc.command = [root.omadayBin, "unlock", "--json"]
     unlockProc.running = true
-  }
-
-  function triggerSync() {
-    if (busy || syncProc.running) return
-    busy = true
-    showNotice(root.strings.t("status.syncing"), false)
-    syncProc.command = [root.omadayBin, "sync", "--json"]
-    syncProc.running = true
   }
 
   Timer {
@@ -132,7 +115,6 @@ Item {
         return
       }
       entryInput.text = ""
-      tagsInput.text = ""
       try {
         const data = JSON.parse(saveOut.text.trim())
         if (data && data.ok) {
@@ -144,10 +126,7 @@ Item {
           )
         }
       } catch (e) {}
-      root.showNotice(
-        root.forceNewEntry ? root.strings.t("notice.savedNew") : root.strings.t("notice.savedToday"),
-        false
-      )
+      root.showNotice(root.strings.t("notice.saved"), false)
     }
   }
 
@@ -186,22 +165,7 @@ Item {
     }
   }
 
-  Process {
-    id: syncProc
-    stdout: StdioCollector { id: syncOut }
-    stderr: StdioCollector { id: syncErr }
-    onExited: function(code) {
-      root.busy = false
-      if (code !== 0) {
-        root.showNotice(root.strings.t("error.sync"), true)
-        return
-      }
-      root.showNotice(root.strings.t("notice.synced"), false)
-      root.refreshStatus()
-    }
-  }
-
-  // Quiet top strip: date + streak on left, plain sync / open links on right.
+  // Quiet top strip: "New Journal Entry" on left, "open" on right.
   Item {
     id: topBar
     anchors.left: parent.left
@@ -209,69 +173,36 @@ Item {
     anchors.top: parent.top
     height: Style.space(22)
 
-    Row {
+    Text {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(10)
-
-      Text {
-        textFormat: Text.PlainText
-        text: new Date().toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat)
-        color: root.muted
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
-
-      Text {
-        visible: !root.locked && root.streak > 0
-        textFormat: Text.PlainText
-        text: root.strings.tn("streak", root.streak).arg(Commons.I18n.formatNumber(root.streak))
-        color: root.faint
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
+      textFormat: Text.PlainText
+      text: root.strings.t("title.newEntry")
+      color: root.muted
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
     }
 
-    Row {
+    Text {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(12)
+      textFormat: Text.PlainText
+      text: root.strings.t("action.open")
+      color: openMouse.containsMouse ? root.fg : root.faint
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
 
-      Text {
-        textFormat: Text.PlainText
-        text: root.strings.t("action.sync")
-        color: syncMouse.containsMouse ? root.fg : root.faint
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-
-        MouseArea {
-          id: syncMouse
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: root.triggerSync()
-        }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: root.strings.t("action.open")
-        color: openMouse.containsMouse ? root.fg : root.faint
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-
-        MouseArea {
-          id: openMouse
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: root.openAppRequested()
-        }
+      MouseArea {
+        id: openMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.openAppRequested()
       }
     }
   }
 
-  // Locked state: calm centered passphrase line, no boxes or color fills.
+  // Locked state: calm centered passphrase line.
   Column {
     visible: root.locked
     anchors.centerIn: parent
@@ -396,7 +327,7 @@ Item {
     }
   }
 
-  // Quiet bottom strip: borderless #tags on left, mode & save on right.
+  // Quiet bottom strip: transient notice on left, save on right.
   Item {
     id: bottomBar
     visible: !root.locked
@@ -405,79 +336,34 @@ Item {
     anchors.bottom: parent.bottom
     height: Style.space(22)
 
-    TextInput {
-      id: tagsInput
+    Text {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      width: Math.max(Style.space(64), Math.min(Style.space(220), contentWidth + Style.space(8)))
-      height: bottomBar.height
-      verticalAlignment: Text.AlignVCenter
-      color: activeFocus ? root.fg : root.muted
+      visible: root.notice !== ""
+      textFormat: Text.PlainText
+      text: root.notice
+      color: root.noticeIsError ? Commons.Color.urgent : root.muted
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
-      clip: true
-      Keys.onReturnPressed: root.submitQuickEntry()
-      Keys.onEscapePressed: root.closeRequested()
-
-      Text {
-        anchors.fill: parent
-        verticalAlignment: Text.AlignVCenter
-        textFormat: Text.PlainText
-        text: root.strings.t("placeholder.tags")
-        color: root.faint
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-        visible: tagsInput.text.length === 0
-      }
     }
 
-    Row {
+    Text {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(12)
+      textFormat: Text.PlainText
+      text: root.strings.t("action.save")
+      color: (root.busy || entryInput.text.trim() === "")
+        ? root.faint
+        : (saveMouse.containsMouse ? root.fg : root.muted)
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
 
-      Text {
-        visible: root.notice !== ""
-        textFormat: Text.PlainText
-        text: root.notice
-        color: root.noticeIsError ? Commons.Color.urgent : root.muted
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
-
-      Text {
-        visible: root.notice === ""
-        textFormat: Text.PlainText
-        text: root.forceNewEntry ? root.strings.t("mode.new") : root.strings.t("mode.append")
-        color: modeMouse.containsMouse ? root.fg : root.faint
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-
-        MouseArea {
-          id: modeMouse
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: root.forceNewEntry = !root.forceNewEntry
-        }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: root.strings.t("action.save")
-        color: (root.busy || entryInput.text.trim() === "")
-          ? root.faint
-          : (saveMouse.containsMouse ? root.fg : root.muted)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-
-        MouseArea {
-          id: saveMouse
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: root.submitQuickEntry()
-        }
+      MouseArea {
+        id: saveMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.submitQuickEntry()
       }
     }
   }
