@@ -96,11 +96,11 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            // Non-intrusive error bar shown only when something needs attention.
+            // Non-intrusive error bar shown only when something needs attention (LockView shows its own shake + red border).
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: errorRow.implicitHeight + 14
-                visible: backend.errorMessage !== ""
+                visible: backend.errorMessage !== "" && !backend.locked
                 color: Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.14)
 
                 RowLayout {

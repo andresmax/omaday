@@ -12,16 +12,30 @@ Item {
     required property color faintText
 
     readonly property real onePx: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+    property bool invalidPassphrase: false
 
     function focusPassphrase() {
         if (backend.locked)
             Qt.callLater(function() { passphraseField.forceActiveFocus() })
     }
 
+    function submitUnlock() {
+        if (backend.unlockVault(passphraseField.text)) {
+            invalidPassphrase = false
+            passphraseField.text = ""
+        } else {
+            invalidPassphrase = true
+            shakeAnim.restart()
+            passphraseField.selectAll()
+            passphraseField.forceActiveFocus()
+        }
+    }
+
     Component.onCompleted: focusPassphrase()
 
     onVisibleChanged: {
         if (visible) {
+            invalidPassphrase = false
             passphraseField.text = ""
             focusPassphrase()
         }
@@ -59,14 +73,31 @@ Item {
         }
 
         Rectangle {
+            id: passBox
+            objectName: "unlockPassphraseBox"
             Layout.fillWidth: true
             Layout.preferredHeight: 34
             color: root.surfaceAlt
             border.width: root.onePx
             border.pixelAligned: false
-            border.color: passphraseField.activeFocus ? theme.accent : root.borderSubtle
+            border.color: root.invalidPassphrase
+                ? theme.colors.red
+                : (passphraseField.activeFocus ? theme.accent : root.borderSubtle)
             radius: Math.min(4, theme.radius)
             Behavior on border.color { ColorAnimation { duration: 100 } }
+
+            transform: Translate { id: shakeTx; x: 0 }
+
+            SequentialAnimation {
+                id: shakeAnim
+                NumberAnimation { target: shakeTx; property: "x"; to: -10; duration: 45; easing.type: Easing.OutQuad }
+                NumberAnimation { target: shakeTx; property: "x"; to: 10; duration: 45; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: shakeTx; property: "x"; to: -7; duration: 42; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: shakeTx; property: "x"; to: 7; duration: 42; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: shakeTx; property: "x"; to: -4; duration: 38; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: shakeTx; property: "x"; to: 3; duration: 35; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: shakeTx; property: "x"; to: 0; duration: 35; easing.type: Easing.OutQuad }
+            }
 
             TextInput {
                 id: passphraseField
@@ -84,10 +115,13 @@ Item {
                 font.family: theme.monoFont
                 font.pixelSize: theme.textSize
                 clip: true
-                onAccepted: {
-                    if (backend.unlockVault(passphraseField.text))
-                        passphraseField.text = ""
+                onTextChanged: {
+                    if (root.invalidPassphrase) {
+                        root.invalidPassphrase = false
+                        backend.clearError()
+                    }
                 }
+                onAccepted: root.submitUnlock()
 
                 Label {
                     anchors.fill: parent
@@ -121,10 +155,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (backend.unlockVault(passphraseField.text))
-                        passphraseField.text = ""
-                }
+                onClicked: root.submitUnlock()
             }
         }
     }

@@ -146,10 +146,13 @@ Item {
       pendingPass = ""
       passInput.text = ""
       if (code !== 0) {
+        passInputWrap.invalidPass = true
+        passShake.restart()
         root.showNotice(root.strings.t("error.unlock"), true)
         passInput.forceActiveFocus()
         return
       }
+      passInputWrap.invalidPass = false
       try {
         const data = JSON.parse(unlockOut.text.trim())
         if (data && data.ok) {
@@ -221,8 +224,21 @@ Item {
     }
 
     Item {
+      id: passInputWrap
+      property bool invalidPass: false
       width: parent.width
       height: Style.space(28)
+
+      transform: Translate { id: passShakeTx; x: 0 }
+
+      SequentialAnimation {
+        id: passShake
+        NumberAnimation { target: passShakeTx; property: "x"; to: -8; duration: 45; easing.type: Easing.OutQuad }
+        NumberAnimation { target: passShakeTx; property: "x"; to: 8; duration: 45; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: passShakeTx; property: "x"; to: -5; duration: 40; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: passShakeTx; property: "x"; to: 5; duration: 40; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: passShakeTx; property: "x"; to: 0; duration: 35; easing.type: Easing.OutQuad }
+      }
 
       TextInput {
         id: passInput
@@ -234,6 +250,10 @@ Item {
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         clip: true
+        onTextChanged: {
+          if (passInputWrap.invalidPass && text.length > 0)
+            passInputWrap.invalidPass = false
+        }
         Keys.onReturnPressed: root.submitUnlock()
         Keys.onEnterPressed: root.submitUnlock()
         Keys.onEscapePressed: root.closeRequested()
@@ -255,7 +275,8 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 1
-        color: passInput.activeFocus ? Commons.Color.accent : root.hairline
+        color: passInputWrap.invalidPass ? Commons.Color.urgent
+             : passInput.activeFocus ? Commons.Color.accent : root.hairline
       }
     }
 

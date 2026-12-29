@@ -897,10 +897,20 @@ private slots:
         QVERIFY(QTest::qWaitForWindowActive(window));
 
         auto *passField = item(window->contentItem(), "unlockPassphraseField");
+        auto *passBox = item(window->contentItem(), "unlockPassphraseBox");
         QVERIFY(passField);
+        QVERIFY(passBox);
         QTRY_VERIFY(passField->hasActiveFocus());
 
-        // Typing directly without clicking unlocks the vault and lands on Home.
+        // Wrong passphrase triggers red border and selects text for instant retry.
+        for (const char ch : QByteArray("wrong"))
+            QTest::keyClick(window, ch);
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(backend.locked());
+        QTRY_COMPARE(passBox->property("border").value<QObject *>()->property("color").value<QColor>(),
+                     theme.colors().value("red").value<QColor>());
+
+        // Typing the right passphrase directly replaces the selection, unlocks, and lands on Home.
         for (const char ch : QByteArray("unlock-me"))
             QTest::keyClick(window, ch);
         QTest::keyClick(window, Qt::Key_Return);
