@@ -11,6 +11,11 @@ WheelHandler {
     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
     target: null
 
+    Component.onCompleted: {
+        if (root.flickable && root.flickable.boundsBehavior !== undefined)
+            root.flickable.boundsBehavior = Flickable.StopAtBounds
+    }
+
     onWheel: function(event) {
         const f = root.flickable
         if (!f || f.contentHeight === undefined) {
