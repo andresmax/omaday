@@ -8,7 +8,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Quick-capture panel inside the Omarchy bar's KeyboardPanel.
+// Minimalist Omawrite-style quick-capture panel: pure monochrome typography,
+// borderless writing canvas, and quiet metadata tucked into the bottom bar.
 Item {
   id: root
 
@@ -27,10 +28,9 @@ Item {
   signal closeRequested()
 
   readonly property color fg: Commons.Color.popups.text
-  readonly property color dim: Qt.rgba(fg.r, fg.g, fg.b, 0.58)
-  readonly property color borderColor: Qt.rgba(fg.r, fg.g, fg.b, 0.14)
-  readonly property color fieldBg: Qt.rgba(fg.r, fg.g, fg.b, 0.06)
-  readonly property color accentColor: Commons.Color.accent
+  readonly property color muted: Qt.rgba(fg.r, fg.g, fg.b, 0.50)
+  readonly property color faint: Qt.rgba(fg.r, fg.g, fg.b, 0.28)
+  readonly property color hairline: Qt.rgba(fg.r, fg.g, fg.b, 0.10)
 
   property bool forceNewEntry: false
   property bool busy: false
@@ -101,7 +101,7 @@ Item {
 
   Timer {
     id: noticeTimer
-    interval: 2600
+    interval: 2200
     onTriggered: root.notice = ""
   }
 
@@ -205,382 +205,309 @@ Item {
     }
   }
 
-  Column {
-    anchors.fill: parent
-    spacing: Style.space(10)
+  // Quiet top strip: date + streak on left, plain sync / open links on right.
+  Item {
+    id: topBar
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.top: parent.top
+    height: Style.space(22)
 
-    // Header row: date, streak badge, Sync & Open App buttons.
-    Item {
-      width: parent.width
-      height: Style.space(26)
-
-      Row {
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(8)
-
-        Text {
-          textFormat: Text.PlainText
-          text: new Date().toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), Locale.LongFormat)
-          color: root.fg
-          font.family: Style.font.family
-          font.pixelSize: Style.font.subtitle
-          font.bold: true
-          anchors.verticalCenter: parent.verticalCenter
-        }
-
-        Rectangle {
-          visible: !root.locked && root.streak > 0
-          width: streakText.implicitWidth + Style.space(10)
-          height: Style.space(18)
-          radius: Style.space(4)
-          color: Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.18)
-          anchors.verticalCenter: parent.verticalCenter
-
-          Text {
-            id: streakText
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            text: root.strings.tn("streak", root.streak).arg(Commons.I18n.formatNumber(root.streak))
-            color: root.accentColor
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-            font.bold: true
-          }
-        }
-      }
-
-      Row {
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(6)
-
-        Rectangle {
-          width: syncLabel.implicitWidth + Style.space(12)
-          height: Style.space(24)
-          radius: Style.space(4)
-          color: syncMouse.containsMouse ? root.fieldBg : "transparent"
-          border.color: root.borderColor
-
-          Text {
-            id: syncLabel
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            text: root.strings.t("action.sync")
-            color: root.dim
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-          }
-
-          MouseArea {
-            id: syncMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.triggerSync()
-          }
-        }
-
-        Rectangle {
-          width: openLabel.implicitWidth + Style.space(12)
-          height: Style.space(24)
-          radius: Style.space(4)
-          color: openMouse.containsMouse ? root.fieldBg : "transparent"
-          border.color: root.borderColor
-
-          Text {
-            id: openLabel
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            text: root.strings.t("action.open")
-            color: root.fg
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-          }
-
-          MouseArea {
-            id: openMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.openAppRequested()
-          }
-        }
-      }
-    }
-
-    // Locked vault view.
-    Column {
-      visible: root.locked
-      width: parent.width
+    Row {
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
       spacing: Style.space(10)
-      topPadding: Style.space(40)
 
       Text {
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: root.strings.t("locked.prompt")
-        color: root.dim
+        text: new Date().toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat)
+        color: root.muted
         font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        wrapMode: Text.Wrap
+        font.pixelSize: Style.font.caption
       }
 
-      Rectangle {
-        width: Math.min(parent.width, Style.space(280))
-        height: Style.space(34)
-        anchors.horizontalCenter: parent.horizontalCenter
-        radius: Style.space(4)
-        color: root.fieldBg
-        border.color: passInput.activeFocus ? root.accentColor : root.borderColor
-
-        TextInput {
-          id: passInput
-          anchors.fill: parent
-          anchors.leftMargin: Style.space(10)
-          anchors.rightMargin: Style.space(10)
-          verticalAlignment: Text.AlignVCenter
-          echoMode: TextInput.Password
-          color: root.fg
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          clip: true
-          Keys.onReturnPressed: root.submitUnlock()
-          Keys.onEnterPressed: root.submitUnlock()
-          Keys.onEscapePressed: root.closeRequested()
-
-          Text {
-            anchors.fill: parent
-            verticalAlignment: Text.AlignVCenter
-            textFormat: Text.PlainText
-            text: root.strings.t("locked.placeholder")
-            color: root.dim
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            visible: passInput.text.length === 0
-          }
-        }
+      Text {
+        visible: !root.locked && root.streak > 0
+        textFormat: Text.PlainText
+        text: root.strings.tn("streak", root.streak).arg(Commons.I18n.formatNumber(root.streak))
+        color: root.faint
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
       }
+    }
 
-      Rectangle {
-        width: unlockText.implicitWidth + Style.space(28)
-        height: Style.space(30)
-        anchors.horizontalCenter: parent.horizontalCenter
-        radius: Style.space(4)
-        color: root.accentColor
-        opacity: root.busy ? 0.6 : 1
+    Row {
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.space(12)
 
-        Text {
-          id: unlockText
-          anchors.centerIn: parent
-          textFormat: Text.PlainText
-          text: root.strings.t("action.unlock")
-          color: Commons.Color.popups.background || "black"
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
-        }
+      Text {
+        textFormat: Text.PlainText
+        text: root.strings.t("action.sync")
+        color: syncMouse.containsMouse ? root.fg : root.faint
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
 
         MouseArea {
+          id: syncMouse
           anchors.fill: parent
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onClicked: root.submitUnlock()
+          onClicked: root.triggerSync()
+        }
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: root.strings.t("action.open")
+        color: openMouse.containsMouse ? root.fg : root.faint
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+
+        MouseArea {
+          id: openMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.openAppRequested()
+        }
+      }
+    }
+  }
+
+  // Locked state: calm centered passphrase line, no boxes or color fills.
+  Column {
+    visible: root.locked
+    anchors.centerIn: parent
+    width: Math.min(parent.width, Style.space(260))
+    spacing: Style.space(12)
+
+    Text {
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
+      textFormat: Text.PlainText
+      text: root.strings.t("locked.prompt")
+      color: root.muted
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+      wrapMode: Text.Wrap
+    }
+
+    Item {
+      width: parent.width
+      height: Style.space(28)
+
+      TextInput {
+        id: passInput
+        anchors.fill: parent
+        verticalAlignment: Text.AlignVCenter
+        echoMode: TextInput.Password
+        color: root.fg
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        clip: true
+        Keys.onReturnPressed: root.submitUnlock()
+        Keys.onEnterPressed: root.submitUnlock()
+        Keys.onEscapePressed: root.closeRequested()
+
+        Text {
+          anchors.fill: parent
+          verticalAlignment: Text.AlignVCenter
+          textFormat: Text.PlainText
+          text: root.strings.t("locked.placeholder")
+          color: root.faint
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          visible: passInput.text.length === 0
+        }
+      }
+
+      Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 1
+        color: passInput.activeFocus ? root.muted : root.hairline
+      }
+    }
+
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      textFormat: Text.PlainText
+      text: root.notice !== "" ? root.notice : root.strings.t("action.unlock")
+      color: root.noticeIsError ? Commons.Color.urgent
+           : unlockMouse.containsMouse ? root.fg : root.muted
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+
+      MouseArea {
+        id: unlockMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.submitUnlock()
+      }
+    }
+  }
+
+  // Unlocked writing canvas: completely borderless.
+  ScrollView {
+    visible: !root.locked
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.top: topBar.bottom
+    anchors.bottom: bottomBar.top
+    anchors.topMargin: Style.space(12)
+    anchors.bottomMargin: Style.space(10)
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+    TextArea {
+      id: entryInput
+      width: parent.width
+      wrapMode: TextEdit.Wrap
+      textFormat: TextEdit.PlainText
+      color: root.fg
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      background: null
+      padding: 0
+      Keys.onPressed: function(event) {
+        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+            && (event.modifiers & Qt.ControlModifier)) {
+          event.accepted = true
+          root.submitQuickEntry()
+        } else if (event.key === Qt.Key_O && (event.modifiers & Qt.ControlModifier)) {
+          event.accepted = true
+          root.openAppRequested()
+        } else if (event.key === Qt.Key_Escape) {
+          event.accepted = true
+          root.closeRequested()
+        }
+      }
+
+      Text {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        textFormat: Text.PlainText
+        text: root.strings.t("placeholder.entry")
+        color: root.faint
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        visible: entryInput.length === 0
+      }
+    }
+  }
+
+  // Quiet bottom strip: borderless location & #tags on left, mode & save on right.
+  Item {
+    id: bottomBar
+    visible: !root.locked
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: Style.space(22)
+
+    Row {
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.space(12)
+
+      TextInput {
+        id: locationInput
+        width: Math.max(Style.space(58), Math.min(Style.space(120), contentWidth + Style.space(6)))
+        height: bottomBar.height
+        verticalAlignment: Text.AlignVCenter
+        color: activeFocus ? root.fg : root.muted
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        clip: true
+        Keys.onReturnPressed: entryInput.forceActiveFocus()
+        Keys.onEscapePressed: root.closeRequested()
+
+        Text {
+          anchors.fill: parent
+          verticalAlignment: Text.AlignVCenter
+          textFormat: Text.PlainText
+          text: root.strings.t("placeholder.location")
+          color: root.faint
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          visible: locationInput.text.length === 0
+        }
+      }
+
+      TextInput {
+        id: tagsInput
+        width: Math.max(Style.space(48), Math.min(Style.space(130), contentWidth + Style.space(6)))
+        height: bottomBar.height
+        verticalAlignment: Text.AlignVCenter
+        color: activeFocus ? root.fg : root.muted
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        clip: true
+        Keys.onReturnPressed: root.submitQuickEntry()
+        Keys.onEscapePressed: root.closeRequested()
+
+        Text {
+          anchors.fill: parent
+          verticalAlignment: Text.AlignVCenter
+          textFormat: Text.PlainText
+          text: root.strings.t("placeholder.tags")
+          color: root.faint
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          visible: tagsInput.text.length === 0
         }
       }
     }
 
-    // Unlocked quick-capture composer.
-    Column {
-      visible: !root.locked
-      width: parent.width
-      spacing: Style.space(8)
+    Row {
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.space(12)
 
-      Rectangle {
-        width: parent.width
-        height: Style.space(178)
-        radius: Style.space(4)
-        color: root.fieldBg
-        border.color: entryInput.activeFocus ? root.accentColor : root.borderColor
+      Text {
+        visible: root.notice !== ""
+        textFormat: Text.PlainText
+        text: root.notice
+        color: root.noticeIsError ? Commons.Color.urgent : root.muted
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
 
-        ScrollView {
+      Text {
+        visible: root.notice === ""
+        textFormat: Text.PlainText
+        text: root.forceNewEntry ? root.strings.t("mode.new") : root.strings.t("mode.append")
+        color: modeMouse.containsMouse ? root.fg : root.faint
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+
+        MouseArea {
+          id: modeMouse
           anchors.fill: parent
-          anchors.margins: Style.space(8)
-          ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-
-          TextArea {
-            id: entryInput
-            width: parent.width
-            wrapMode: TextEdit.Wrap
-            textFormat: TextEdit.PlainText
-            color: root.fg
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            background: null
-            padding: 0
-            placeholderText: root.strings.t("placeholder.entry")
-            placeholderTextColor: root.dim
-            Keys.onPressed: function(event) {
-              if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                  && (event.modifiers & Qt.ControlModifier)) {
-                event.accepted = true
-                root.submitQuickEntry()
-              } else if (event.key === Qt.Key_O && (event.modifiers & Qt.ControlModifier)) {
-                event.accepted = true
-                root.openAppRequested()
-              } else if (event.key === Qt.Key_Escape) {
-                event.accepted = true
-                root.closeRequested()
-              }
-            }
-          }
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.forceNewEntry = !root.forceNewEntry
         }
       }
 
-      // Location + tags row.
-      Row {
-        width: parent.width
-        spacing: Style.space(8)
+      Text {
+        textFormat: Text.PlainText
+        text: root.strings.t("action.save")
+        color: (root.busy || entryInput.text.trim() === "")
+          ? root.faint
+          : (saveMouse.containsMouse ? root.fg : root.muted)
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
 
-        Rectangle {
-          width: (parent.width - Style.space(8)) * 0.46
-          height: Style.space(30)
-          radius: Style.space(4)
-          color: root.fieldBg
-          border.color: locationInput.activeFocus ? root.accentColor : root.borderColor
-
-          TextInput {
-            id: locationInput
-            anchors.fill: parent
-            anchors.leftMargin: Style.space(8)
-            anchors.rightMargin: Style.space(8)
-            verticalAlignment: Text.AlignVCenter
-            color: root.fg
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-            clip: true
-            Keys.onEscapePressed: root.closeRequested()
-
-            Text {
-              anchors.fill: parent
-              verticalAlignment: Text.AlignVCenter
-              textFormat: Text.PlainText
-              text: root.strings.t("placeholder.location")
-              color: root.dim
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              visible: locationInput.text.length === 0
-            }
-          }
-        }
-
-        Rectangle {
-          width: (parent.width - Style.space(8)) * 0.54
-          height: Style.space(30)
-          radius: Style.space(4)
-          color: root.fieldBg
-          border.color: tagsInput.activeFocus ? root.accentColor : root.borderColor
-
-          TextInput {
-            id: tagsInput
-            anchors.fill: parent
-            anchors.leftMargin: Style.space(8)
-            anchors.rightMargin: Style.space(8)
-            verticalAlignment: Text.AlignVCenter
-            color: root.fg
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-            clip: true
-            Keys.onReturnPressed: root.submitQuickEntry()
-            Keys.onEscapePressed: root.closeRequested()
-
-            Text {
-              anchors.fill: parent
-              verticalAlignment: Text.AlignVCenter
-              textFormat: Text.PlainText
-              text: root.strings.t("placeholder.tags")
-              color: root.dim
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              visible: tagsInput.text.length === 0
-            }
-          }
-        }
-      }
-
-      // Footer: append/new toggle, notice, and Save button.
-      Item {
-        width: parent.width
-        height: Style.space(30)
-
-        Row {
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: Style.space(8)
-
-          Rectangle {
-            width: modeText.implicitWidth + Style.space(12)
-            height: Style.space(24)
-            radius: Style.space(4)
-            color: modeMouse.containsMouse ? root.fieldBg : "transparent"
-            border.color: root.borderColor
-            anchors.verticalCenter: parent.verticalCenter
-
-            Text {
-              id: modeText
-              anchors.centerIn: parent
-              textFormat: Text.PlainText
-              text: root.forceNewEntry ? root.strings.t("mode.new") : root.strings.t("mode.append")
-              color: root.dim
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-            }
-
-            MouseArea {
-              id: modeMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.forceNewEntry = !root.forceNewEntry
-            }
-          }
-
-          Text {
-            visible: root.notice !== ""
-            textFormat: Text.PlainText
-            text: root.notice
-            color: root.noticeIsError ? Commons.Color.urgent : root.accentColor
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-            anchors.verticalCenter: parent.verticalCenter
-          }
-        }
-
-        Rectangle {
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          width: saveText.implicitWidth + Style.space(20)
-          height: Style.space(28)
-          radius: Style.space(4)
-          color: root.accentColor
-          opacity: (root.busy || entryInput.text.trim() === "") ? 0.45 : 1
-
-          Text {
-            id: saveText
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            text: root.strings.t("action.save")
-            color: Commons.Color.popups.background || "black"
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-            font.bold: true
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.submitQuickEntry()
-          }
+        MouseArea {
+          id: saveMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.submitQuickEntry()
         }
       }
     }

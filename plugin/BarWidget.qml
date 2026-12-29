@@ -99,7 +99,7 @@ BarWidget {
       height: width
       scale: button.pressScale
       color: button.foreground
-      dotColor: Commons.Color.accent
+      dotColor: button.foreground
       writtenToday: root.writtenToday
     }
   }
@@ -111,8 +111,8 @@ BarWidget {
     bar: root.bar
     open: root.opened
     focusTarget: loadedContent ? loadedContent.focusItem : null
-    contentWidth: fittedContentWidth(Style.space(460))
-    contentHeight: fittedContentHeight(Style.space(340))
+    contentWidth: fittedContentWidth(Style.space(440))
+    contentHeight: fittedContentHeight(Style.space(264))
 
     content: QuickEntryView {
       anchors.fill: parent
