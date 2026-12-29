@@ -19,6 +19,7 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property real onePx: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
     property bool settingsOpen: false
     property string pendingDeleteId: ""
 
@@ -230,7 +231,8 @@ ApplicationWindow {
         background: Rectangle {
             color: theme.background
             border.color: win.borderSubtle
-            border.width: 1
+            border.width: win.onePx
+            border.pixelAligned: false
             radius: Math.min(6, Math.max(4, theme.radius))
         }
 
@@ -271,7 +273,8 @@ ApplicationWindow {
                     color: cancelHover.hovered
                         ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
                         : "transparent"
-                    border.width: 1
+                    border.width: win.onePx
+                    border.pixelAligned: false
                     border.color: cancelHover.hovered ? win.mutedText : win.borderSubtle
 
                     HoverHandler { id: cancelHover }
@@ -300,7 +303,8 @@ ApplicationWindow {
                     color: delBtnHover.hovered
                         ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.22)
                         : Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.12)
-                    border.width: 1
+                    border.width: win.onePx
+                    border.pixelAligned: false
                     border.color: Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.5)
 
                     HoverHandler { id: delBtnHover }

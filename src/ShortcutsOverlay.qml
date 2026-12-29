@@ -21,7 +21,8 @@ Popup {
     background: Rectangle {
         color: theme.background
         border.color: popup.borderSubtle
-        border.width: 1
+        border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+        border.pixelAligned: false
         radius: Math.min(6, Math.max(4, theme.radius))
     }
 

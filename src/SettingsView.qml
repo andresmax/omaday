@@ -86,6 +86,8 @@ Item {
         color: btnHover.hovered && enabledState
             ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
             : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
+        border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+        border.pixelAligned: false
         border.color: btnHover.hovered && enabledState
             ? (danger ? theme.colors.red : root.mutedText)
             : root.borderSubtle

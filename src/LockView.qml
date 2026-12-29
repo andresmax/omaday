@@ -82,6 +82,8 @@ Item {
             Layout.preferredHeight: 34
             radius: Math.min(3, theme.radius)
             color: unlockHover.hovered ? root.surfaceAlt : "transparent"
+            border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+            border.pixelAligned: false
             border.color: unlockHover.hovered ? theme.foreground : root.mutedText
 
             HoverHandler { id: unlockHover }

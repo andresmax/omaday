@@ -17,6 +17,7 @@ Item {
     signal settingsRequested(int section)
     signal deleteEntryRequested(string entryId)
 
+    readonly property real onePx: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
     readonly property color rowIdleText: theme.light
         ? Qt.lighter(theme.foreground, 1.18)
         : Qt.darker(theme.foreground, 1.15)
@@ -48,7 +49,8 @@ Item {
             color: newEntryHover.hovered
                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.12)
                 : Qt.rgba(root.mutedText.r, root.mutedText.g, root.mutedText.b, 0.14)
-            border.width: newEntryHover.hovered ? 1 : 0
+            border.width: newEntryHover.hovered ? root.onePx : 0
+            border.pixelAligned: false
             border.color: theme.accent
 
             HoverHandler { id: newEntryHover }
@@ -182,7 +184,8 @@ Item {
                     color: rowItem.isCurrent
                         ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.07 : 0.06)
                         : (rowHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04) : "transparent")
-                    border.width: rowItem.isCurrent ? 1 : 0
+                    border.width: rowItem.isCurrent ? root.onePx : 0
+                    border.pixelAligned: false
                     border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
 
                     HoverHandler { id: rowHover }
@@ -395,7 +398,8 @@ Item {
         background: Rectangle {
             color: theme.background
             border.color: root.borderSubtle
-            border.width: 1
+            border.width: root.onePx
+            border.pixelAligned: false
             radius: Math.min(6, Math.max(4, theme.radius))
         }
 
