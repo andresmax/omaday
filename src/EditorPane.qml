@@ -102,19 +102,26 @@ Item {
             Layout.preferredHeight: 24
             spacing: 12
 
-            // Minimal sidebar toggle.
-            Label {
+            // Minimal Lucide sidebar toggle.
+            ToolButton {
                 objectName: "toggleSidebarButton"
-                text: backend.sidebarVisible ? "◧" : "☰"
-                font.family: theme.monoFont
-                font.pixelSize: 13
-                color: toggleHover.hovered ? theme.foreground : root.faintText
-                HoverHandler { id: toggleHover }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.sidebarVisible = !backend.sidebarVisible
-                }
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                padding: 0
+                topInset: 0
+                bottomInset: 0
+                leftInset: 0
+                rightInset: 0
+                focusPolicy: Qt.NoFocus
+                display: AbstractButton.IconOnly
+                background: null
+                icon.source: "qrc:/icons/panel-left.svg"
+                icon.width: 15
+                icon.height: 15
+                icon.color: hovered ? theme.foreground : root.faintText
+                onClicked: backend.sidebarVisible = !backend.sidebarVisible
+
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
 
             // Date only — clicking opens the calendar popover right above it.

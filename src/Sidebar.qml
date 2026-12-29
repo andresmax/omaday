@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
-import QtQuick.Shapes
 
 // Quiet, borderless typographic sidebar matching Omawrite's minimalism.
 Item {
@@ -264,122 +263,79 @@ Item {
             }
         }
 
-        // Bottom-left quiet icon strip: settings cog, cloud (with sync states), optional lock.
+        // Bottom-left quiet Lucide icon strip: settings cog, cloud (with sync states), optional lock.
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 16
+            Layout.leftMargin: 14
             Layout.rightMargin: 14
             Layout.bottomMargin: 10
             Layout.preferredHeight: 24
-            spacing: 12
+            spacing: 10
 
-            // Settings cog icon.
-            Item {
+            ToolButton {
+                id: settingsBtn
                 objectName: "settingsButton"
-                Layout.preferredWidth: 18
-                Layout.preferredHeight: 18
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                padding: 0
+                topInset: 0
+                bottomInset: 0
+                leftInset: 0
+                rightInset: 0
+                focusPolicy: Qt.NoFocus
+                display: AbstractButton.IconOnly
+                background: null
+                icon.source: "qrc:/icons/settings.svg"
+                icon.width: 15
+                icon.height: 15
+                icon.color: hovered ? theme.foreground : root.faintText
+                onClicked: root.settingsRequested(0)
 
-                HoverHandler { id: settingsHover }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
 
-                Shape {
-                    anchors.centerIn: parent
-                    width: 16
-                    height: 16
-                    scale: 0.9
-                    preferredRendererType: Shape.CurveRenderer
-
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: settingsHover.hovered ? theme.foreground : root.faintText
-                        strokeWidth: 1.4
-                        capStyle: ShapePath.RoundCap
-                        joinStyle: ShapePath.RoundJoin
-                        PathSvg {
-                            // Crisp gear cog outline: inner hub + outer toothed ring.
-                            path: "M8 5.8 A2.2 2.2 0 1 0 8 10.2 A2.2 2.2 0 1 0 8 5.8 Z"
-                                + " M6.9 2.2 H9.1 L9.5 3.6 A4.6 4.6 0 0 1 10.9 4.2 L12.2 3.5 L13.7 5 L12.9 6.2 A4.6 4.6 0 0 1 13.4 7.5 L14.8 7.9 V9.9 L13.4 10.3 A4.6 4.6 0 0 1 12.8 11.6 L13.5 12.9 L12 14.4 L10.8 13.6 A4.6 4.6 0 0 1 9.5 14.1 L9.1 15.5 H6.9 L6.5 14.1 A4.6 4.6 0 0 1 5.2 13.5 L3.9 14.3 L2.4 12.8 L3.2 11.6 A4.6 4.6 0 0 1 2.7 10.3 L1.3 9.9 V7.9 L2.7 7.5 A4.6 4.6 0 0 1 3.2 6.2 L2.4 5 L3.9 3.5 L5.2 4.2 A4.6 4.6 0 0 1 6.5 3.6 Z"
-                        }
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.settingsRequested(0)
-                }
-
-                ToolTip.visible: settingsHover.hovered
+                ToolTip.visible: hovered
                 ToolTip.delay: 500
                 ToolTip.text: qsTr("Settings")
             }
 
-            // Cloud sync icon (states: not configured/off, idle/synced, syncing, error).
-            Item {
+            ToolButton {
                 id: cloudBtn
                 objectName: "cloudSyncButton"
-                Layout.preferredWidth: 20
-                Layout.preferredHeight: 18
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                padding: 0
+                topInset: 0
+                bottomInset: 0
+                leftInset: 0
+                rightInset: 0
+                focusPolicy: Qt.NoFocus
+                display: AbstractButton.IconOnly
+                background: null
+                enabled: !backend.syncing
+                icon.source: backend.syncing ? "qrc:/icons/cloud-sync.svg"
+                    : !backend.syncConfigured ? "qrc:/icons/cloud-off.svg"
+                    : backend.syncState === "synced" ? "qrc:/icons/cloud-check.svg"
+                    : "qrc:/icons/cloud.svg"
+                icon.width: 15
+                icon.height: 15
+                icon.color: backend.syncing ? theme.accent
+                    : backend.syncState === "error" ? theme.colors.red
+                    : hovered ? theme.foreground
+                    : backend.syncState === "synced" ? root.mutedText
+                    : root.faintText
+                onClicked: backend.syncConfigured ? backend.syncNow() : root.settingsRequested(1)
 
-                readonly property color iconColor: backend.syncing
-                    ? theme.accent
-                    : backend.syncState === "error"
-                        ? theme.colors.red
-                        : cloudHover.hovered
-                            ? theme.foreground
-                            : backend.syncState === "synced"
-                                ? root.mutedText
-                                : root.faintText
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
 
-                HoverHandler { id: cloudHover }
-
-                Shape {
-                    id: cloudShape
-                    anchors.centerIn: parent
-                    width: 18
-                    height: 16
-                    scale: 0.92
-                    preferredRendererType: Shape.CurveRenderer
-
-                    SequentialAnimation on opacity {
-                        running: backend.syncing
-                        loops: Animation.Infinite
-                        NumberAnimation { from: 1.0; to: 0.35; duration: 650; easing.type: Easing.InOutSine }
-                        NumberAnimation { from: 0.35; to: 1.0; duration: 650; easing.type: Easing.InOutSine }
-                        onRunningChanged: if (!running) cloudShape.opacity = 1.0
-                    }
-
-                    // Cloud outline.
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: cloudBtn.iconColor
-                        strokeWidth: 1.4
-                        capStyle: ShapePath.RoundCap
-                        joinStyle: ShapePath.RoundJoin
-                        PathSvg {
-                            path: "M5 12.5 H13.2 A2.8 2.8 0 0 0 13.6 7 A4.2 4.2 0 0 0 5.5 5.8 A3 3 0 0 0 5 12.5 Z"
-                        }
-                    }
-
-                    // Diagonal slash when cloud sync is not configured.
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: backend.syncConfigured ? "transparent" : cloudBtn.iconColor
-                        strokeWidth: 1.4
-                        capStyle: ShapePath.RoundCap
-                        PathSvg {
-                            path: "M2.5 13.5 L15.5 2.5"
-                        }
-                    }
+                SequentialAnimation on opacity {
+                    running: backend.syncing
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1.0; to: 0.35; duration: 650; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 0.35; to: 1.0; duration: 650; easing.type: Easing.InOutSine }
+                    onRunningChanged: if (!running) cloudBtn.opacity = 1.0
                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: !backend.syncing
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.syncConfigured ? backend.syncNow() : root.settingsRequested(1)
-                }
-
-                ToolTip.visible: cloudHover.hovered
+                ToolTip.visible: hovered
                 ToolTip.delay: 500
                 ToolTip.text: backend.syncing ? qsTr("Syncing…")
                     : backend.syncState === "error" ? (backend.syncError !== "" ? backend.syncError : qsTr("Sync error"))
@@ -388,41 +344,27 @@ Item {
                     : qsTr("Cloud sync not configured")
             }
 
-            // Lock icon (only when vault encryption is enabled).
-            Item {
+            ToolButton {
                 visible: backend.encrypted
-                Layout.preferredWidth: 18
-                Layout.preferredHeight: 18
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                padding: 0
+                topInset: 0
+                bottomInset: 0
+                leftInset: 0
+                rightInset: 0
+                focusPolicy: Qt.NoFocus
+                display: AbstractButton.IconOnly
+                background: null
+                icon.source: "qrc:/icons/lock.svg"
+                icon.width: 15
+                icon.height: 15
+                icon.color: hovered ? theme.foreground : root.faintText
+                onClicked: backend.lockVault()
 
-                HoverHandler { id: lockHover }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
 
-                Shape {
-                    anchors.centerIn: parent
-                    width: 16
-                    height: 16
-                    scale: 0.9
-                    preferredRendererType: Shape.CurveRenderer
-
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: lockHover.hovered ? theme.foreground : root.faintText
-                        strokeWidth: 1.4
-                        capStyle: ShapePath.RoundCap
-                        joinStyle: ShapePath.RoundJoin
-                        PathSvg {
-                            path: "M4 7.5 H12 Q12.8 7.5 12.8 8.3 V12.7 Q12.8 13.5 12 13.5 H4 Q3.2 13.5 3.2 12.7 V8.3 Q3.2 7.5 4 7.5 Z"
-                                + " M5.5 7.5 V5.2 A2.5 2.5 0 0 1 10.5 5.2 V7.5"
-                        }
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.lockVault()
-                }
-
-                ToolTip.visible: lockHover.hovered
+                ToolTip.visible: hovered
                 ToolTip.delay: 500
                 ToolTip.text: qsTr("Lock vault")
             }
