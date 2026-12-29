@@ -5,10 +5,6 @@
     "one": "%Ln ord",
     "other": "%Ln ord"
   },
-  "%Ln d": {
-    "one": "%Ln d",
-    "other": "%Ln d"
-  },
   "%Ln entries": {
     "one": "%Ln indlæg",
     "other": "%Ln indlæg"
@@ -19,6 +15,7 @@
   "Bucket": "Bucket",
   "Change passphrase": "Skift adgangskode",
   "Clear keys": "Ryd nøgler",
+  "Cloud sync not configured": "Skysynk ikke opsat",
   "Cloudflare R2": "Cloudflare R2",
   "Configure Cloudflare R2 in Settings first.": "Opsæt Cloudflare R2 i Indstillinger først.",
   "Confirm new passphrase": "Bekræft ny adgangskode",
@@ -58,11 +55,14 @@
   "Search entries": "Søg i indlæg",
   "Search…": "Søg…",
   "Secret Access Key": "Hemmelig adgangsnøgle",
+  "Settings": "Indstillinger",
   "Shortcuts": "Genveje",
   "Show or hide shortcuts": "Vis eller skjul genveje",
   "Sync entries to your own Cloudflare R2 or S3-compatible bucket. Access keys are stored in your OS keyring.": "Synkroniser indlæg til din egen Cloudflare R2- eller S3-kompatible bucket. Adgangsnøgler gemmes i din nøglering.",
+  "Sync error": "Synkfejl",
   "Sync now": "Synk nu",
   "Sync settings saved.": "Synkroniseringsindstillinger gemt.",
+  "Synced — click to sync now": "Synkroniseret — klik for at synke nu",
   "Syncing…": "Synkroniserer…",
   "Toggle sidebar": "Skift sidepanel",
   "Unencrypted Markdown files. Add a passphrase to encrypt entries on disk and in R2.": "Ukrypterede Markdown-filer. Tilføj en adgangskode for at kryptere indlæg på disken og i R2.",
@@ -74,13 +74,8 @@
   "Vault encrypted.": "Boks krypteret.",
   "Vault folder": "Boksmappe",
   "cancel": "annuller",
-  "cloud": "sky",
   "delete entry?": "slet indlæg?",
-  "lock": "lås",
   "saved in keyring — enter to replace": "gemt i nøglering — indtast for at erstatte",
-  "settings": "indstillinger",
-  "sync": "synk",
-  "syncing": "synkroniserer",
   "today": "i dag",
   "yes": "ja",
   "← back": "← tilbage"

@@ -5,10 +5,6 @@
     "one": "%Ln Word",
     "other": "%Ln Words"
   },
-  "%Ln d": {
-    "one": "%Ln d",
-    "other": "%Ln d"
-  },
   "%Ln entries": {
     "one": "%Ln entry",
     "other": "%Ln entries"
@@ -19,6 +15,7 @@
   "Bucket": "Bucket",
   "Change passphrase": "Change passphrase",
   "Clear keys": "Clear keys",
+  "Cloud sync not configured": "Cloud sync not configured",
   "Cloudflare R2": "Cloudflare R2",
   "Configure Cloudflare R2 in Settings first.": "Configure Cloudflare R2 in Settings first.",
   "Confirm new passphrase": "Confirm new passphrase",
@@ -58,11 +55,14 @@
   "Search entries": "Search entries",
   "Search…": "Search…",
   "Secret Access Key": "Secret Access Key",
+  "Settings": "Settings",
   "Shortcuts": "Shortcuts",
   "Show or hide shortcuts": "Show or hide shortcuts",
   "Sync entries to your own Cloudflare R2 or S3-compatible bucket. Access keys are stored in your OS keyring.": "Sync entries to your own Cloudflare R2 or S3-compatible bucket. Access keys are stored in your OS keyring.",
+  "Sync error": "Sync error",
   "Sync now": "Sync now",
   "Sync settings saved.": "Sync settings saved.",
+  "Synced — click to sync now": "Synced — click to sync now",
   "Syncing…": "Syncing…",
   "Toggle sidebar": "Toggle sidebar",
   "Unencrypted Markdown files. Add a passphrase to encrypt entries on disk and in R2.": "Unencrypted Markdown files. Add a passphrase to encrypt entries on disk and in R2.",
@@ -74,13 +74,8 @@
   "Vault encrypted.": "Vault encrypted.",
   "Vault folder": "Vault folder",
   "cancel": "cancel",
-  "cloud": "cloud",
   "delete entry?": "delete entry?",
-  "lock": "lock",
   "saved in keyring — enter to replace": "saved in keyring — enter to replace",
-  "settings": "settings",
-  "sync": "sync",
-  "syncing": "syncing",
   "today": "today",
   "yes": "yes",
   "← back": "← back"

@@ -143,7 +143,10 @@ ApplicationWindow {
                             borderSubtle: win.borderSubtle
                             mutedText: win.mutedText
                             faintText: win.faintText
-                            onSettingsRequested: win.settingsOpen = true
+                            onSettingsRequested: function(section) {
+                                settingsView.activeSection = section
+                                win.settingsOpen = true
+                            }
                         }
 
                         Rectangle {
