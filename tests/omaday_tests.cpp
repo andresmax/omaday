@@ -8,14 +8,12 @@
 #include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QProcess>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QTemporaryDir>
-#include <QUrlQuery>
 #include <QtTest>
 
 #include "backend.h"
@@ -24,8 +22,8 @@
 #include "dayoneimport.h"
 #include "entry.h"
 #include "filepicker.h"
+#include "gitsync.h"
 #include "keyring.h"
-#include "s3sync.h"
 #include "theme.h"
 #include "translator.h"
 #include "vault.h"
@@ -420,6 +418,7 @@ private slots:
             void openFile(const QString &, const QString &, const QStringList &) override {
                 emit fileSelected(nextPath);
             }
+            void openFolder(const QString &) override {}
         };
 
         MemoryKeyring keyring;
@@ -447,207 +446,83 @@ private slots:
         QCOMPARE(backend.importStatus(), QString("Imported 0, skipped 2 already in vault."));
     }
 
-    void s3SignerProducesDeterministicSigV4Headers() {
-        S3Config cfg;
-        cfg.endpoint = "https://acct123.r2.cloudflarestorage.com";
-        cfg.bucket = "journal";
-        cfg.region = "auto";
-        cfg.prefix = "omaday/";
-        cfg.pathStyle = true;
-        cfg.accessKeyId = "AKIAEXAMPLE";
-        cfg.secretAccessKey = "SECRETEXAMPLE";
+    void gitSyncRoundTripsEncryptedVaultAndFolderSwitchCopiesEntries() {
+        QTemporaryDir dir;
+        const QString remoteDir = dir.filePath("remote.git");
+        QProcess initBare;
+        initBare.start("git", {"init", "--bare", "-b", "main", remoteDir});
+        QVERIFY(initBare.waitForFinished(10000));
+        QCOMPARE(initBare.exitCode(), 0);
 
-        const QUrl url = S3Signer::buildUrl(cfg, "omaday/vault.json");
-        QCOMPARE(url.toString(), QString("https://acct123.r2.cloudflarestorage.com/journal/omaday/vault.json"));
-
-        QNetworkRequest req;
-        const QDateTime fixedTime = QDateTime::fromString("2026-12-29T12:00:00Z", Qt::ISODate);
-        S3Signer::signRequest(&req, "PUT", url, "hello", cfg, fixedTime);
-
-        QCOMPARE(req.rawHeader("x-amz-date"), QByteArray("20261229T120000Z"));
-        QCOMPARE(req.rawHeader("x-amz-content-sha256"),
-                 QCryptographicHash::hash("hello", QCryptographicHash::Sha256).toHex());
-        const QByteArray auth = req.rawHeader("Authorization");
-        QVERIFY(auth.startsWith("AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE/20261229/auto/s3/aws4_request, "
-                                "SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature="));
-        QCOMPARE(auth.mid(auth.lastIndexOf('=') + 1).size(), 64);
-    }
-
-    void s3SyncRoundTripsEncryptedVaultAcrossDevicesAndPreservesConflicts() {
-        // Minimal in-memory S3/R2 HTTP mock server supporting ListObjectsV2, PUT, GET.
-        QHash<QString, QByteArray> bucketStore; // key -> bytes
-        QHash<QString, QString> bucketEtags;
-        int etagCounter = 0;
-
-        QTcpServer server;
-        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
-        connect(&server, &QTcpServer::newConnection, this, [&] {
-            while (auto *sock = server.nextPendingConnection()) {
-                auto *buf = new QByteArray();
-                connect(sock, &QTcpSocket::readyRead, sock, [sock, buf, &bucketStore, &bucketEtags, &etagCounter] {
-                    buf->append(sock->readAll());
-                    const qsizetype hdrEnd = buf->indexOf("\r\n\r\n");
-                    if (hdrEnd < 0)
-                        return;
-                    const QByteArray headerBlock = buf->left(hdrEnd);
-                    const QList<QByteArray> lines = headerBlock.split('\n');
-                    int contentLen = 0;
-                    for (int i = 1; i < lines.size(); ++i) {
-                        const QByteArray line = lines[i].trimmed();
-                        if (line.toLower().startsWith("content-length:"))
-                            contentLen = line.mid(15).trimmed().toInt();
-                    }
-                    if (buf->size() < hdrEnd + 4 + contentLen)
-                        return;
-
-                    const QByteArray reqBody = buf->mid(hdrEnd + 4, contentLen);
-                    const QList<QByteArray> parts = lines.first().trimmed().split(' ');
-                    const QByteArray method = parts.value(0);
-                    const QUrl reqUrl("http://localhost" + QString::fromLatin1(parts.value(1)));
-                    const QString path = reqUrl.path();
-                    const QString bucketPrefix = "/mybucket";
-                    const QString key = path.startsWith(bucketPrefix + "/") ? path.mid(bucketPrefix.size() + 1) : QString();
-
-                    QByteArray resp;
-                    if (method == "GET" && key.isEmpty()) {
-                        const QUrlQuery q(reqUrl);
-                        const QString prefix = q.queryItemValue("prefix", QUrl::FullyDecoded);
-                        QByteArray xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><ListBucketResult><IsTruncated>false</IsTruncated>";
-                        for (auto it = bucketStore.begin(); it != bucketStore.end(); ++it) {
-                            if (it.key().startsWith(prefix)) {
-                                xml += "<Contents><Key>" + it.key().toUtf8() + "</Key><ETag>\""
-                                       + bucketEtags.value(it.key()).toUtf8() + "\"</ETag></Contents>";
-                            }
-                        }
-                        xml += "</ListBucketResult>";
-                        resp = "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: "
-                               + QByteArray::number(xml.size()) + "\r\nConnection: close\r\n\r\n" + xml;
-                    } else if (method == "PUT" && !key.isEmpty()) {
-                        bucketStore.insert(key, reqBody);
-                        const QString etag = QString("etag-%1").arg(++etagCounter);
-                        bucketEtags.insert(key, etag);
-                        resp = "HTTP/1.1 200 OK\r\nETag: \"" + etag.toUtf8()
-                               + "\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-                    } else if (method == "GET" && !key.isEmpty() && bucketStore.contains(key)) {
-                        const QByteArray body = bucketStore.value(key);
-                        const QString etag = bucketEtags.value(key);
-                        resp = "HTTP/1.1 200 OK\r\nETag: \"" + etag.toUtf8()
-                               + "\"\r\nContent-Length: " + QByteArray::number(body.size())
-                               + "\r\nConnection: close\r\n\r\n" + body;
-                    } else {
-                        resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-                    }
-
-                    buf->clear();
-                    sock->write(resp);
-                    sock->flush();
-                    sock->disconnectFromHost();
-                });
-                connect(sock, &QTcpSocket::disconnected, sock, [sock, buf] {
-                    delete buf;
-                    sock->deleteLater();
-                });
-            }
-        });
-
-        S3Config cfg;
-        cfg.endpoint = QString("http://127.0.0.1:%1").arg(server.serverPort());
-        cfg.bucket = "mybucket";
-        cfg.region = "auto";
-        cfg.prefix = "omaday/";
-        cfg.pathStyle = true;
-        cfg.accessKeyId = "test-key";
-        cfg.secretAccessKey = "test-secret";
-
-        auto runSync = [&](Vault &v, S3SyncStats *outStats = nullptr, QString *outErr = nullptr) {
-            S3Sync syncer;
+        auto runSync = [](Vault &v, const QString &remote, QString *outErr = nullptr) {
+            GitSync syncer;
             QEventLoop loop;
             bool ok = false;
-            connect(&syncer, &S3Sync::finished, &loop, [&](bool sOk, const S3SyncStats &s, const QString &e) {
+            connect(&syncer, &GitSync::finished, &loop, [&](bool sOk, const QString &, const QString &e) {
                 ok = sOk;
-                if (outStats)
-                    *outStats = s;
                 if (outErr)
                     *outErr = e;
                 loop.quit();
             });
-            syncer.startSync(&v, cfg);
+            syncer.startSync(&v, remote);
             loop.exec();
             return ok;
         };
 
-        // Device A: create encrypted vault + entry and sync up to mock R2.
-        QTemporaryDir dirA, dirB;
+        // Device A: create encrypted vault + entry and push to bare git remote.
         MemoryKeyring krA, krB;
         Vault vaultA(&krA);
         vaultA.setKdfParams(Crypto::KdfParams::fastForTests());
         vaultA.setWatchDirectory(false);
-        QVERIFY(vaultA.open(dirA.path()));
-        const Entry eA = vaultA.createEntry("Encrypted cloud journal", {"cloud"}, "Bogota");
+        QVERIFY(vaultA.open(dir.filePath("vaultA")));
+        const Entry eA = vaultA.createEntry("Encrypted git journal", {"git"}, "Bogota");
         QVERIFY(!eA.id.isEmpty());
-        QVERIFY(vaultA.enableEncryption("r2-pass", true));
+        QVERIFY(vaultA.enableEncryption("git-pass", true));
 
-        S3SyncStats statsA;
         QString syncErr;
-        QVERIFY2(runSync(vaultA, &statsA, &syncErr), qPrintable(syncErr));
-        QCOMPARE(statsA.uploaded, 2); // vault.json + 1 .enc entry
-        QVERIFY(bucketStore.contains("omaday/vault.json"));
-        QVERIFY(bucketStore.contains("omaday/entries/" + eA.id + ".enc"));
-        // Verify server never received plaintext.
-        QVERIFY(!bucketStore.value("omaday/entries/" + eA.id + ".enc").contains("Encrypted cloud journal"));
+        QVERIFY2(runSync(vaultA, remoteDir, &syncErr), qPrintable(syncErr));
 
-        // Device B (fresh machine): sync down, unlock with same passphrase, read entry.
+        // Device B (fresh machine): sync from remote, unlock with same passphrase, read entry.
         Vault vaultB(&krB);
         vaultB.setKdfParams(Crypto::KdfParams::fastForTests());
         vaultB.setWatchDirectory(false);
-        QVERIFY(vaultB.open(dirB.path()));
-        S3SyncStats statsB;
-        QVERIFY2(runSync(vaultB, &statsB, &syncErr), qPrintable(syncErr));
-        QCOMPARE(statsB.downloaded, 2);
+        QVERIFY(vaultB.open(dir.filePath("vaultB")));
+        QVERIFY2(runSync(vaultB, remoteDir, &syncErr), qPrintable(syncErr));
         QVERIFY(vaultB.isEncrypted());
         QVERIFY(vaultB.isLocked());
-        QVERIFY(vaultB.unlock("r2-pass", true));
+        QVERIFY(vaultB.unlock("git-pass", true));
         QCOMPARE(vaultB.entries().size(), 1);
-        QCOMPARE(vaultB.entries().first().body, QString("Encrypted cloud journal"));
-        QCOMPARE(vaultB.entries().first().location, QString("Bogota"));
+        QCOMPARE(vaultB.entries().first().body, QString("Encrypted git journal"));
 
-        // Device B adds a second entry and syncs back; Device A pulls it cleanly.
+        // Device B adds a second entry and syncs; Device A pulls it cleanly.
         const Entry eB = vaultB.createEntry("From device B", {"sync"}, "Medellin");
         QVERIFY(!eB.id.isEmpty());
-        QVERIFY2(runSync(vaultB, &statsB, &syncErr), qPrintable(syncErr));
-        QCOMPARE(statsB.uploaded, 1);
-        QVERIFY2(runSync(vaultA, &statsA, &syncErr), qPrintable(syncErr));
-        QCOMPARE(statsA.downloaded, 1);
+        QVERIFY2(runSync(vaultB, remoteDir, &syncErr), qPrintable(syncErr));
+        QVERIFY2(runSync(vaultA, remoteDir, &syncErr), qPrintable(syncErr));
         QCOMPARE(vaultA.entries().size(), 2);
 
-        // Plaintext conflict test: edit same entry on both sides independently.
-        bucketStore.clear();
-        bucketEtags.clear();
-        QTemporaryDir dirC, dirD;
-        Vault vaultC(&krA), vaultD(&krB);
-        vaultC.setWatchDirectory(false);
-        vaultD.setWatchDirectory(false);
-        QVERIFY(vaultC.open(dirC.path()));
-        QVERIFY(vaultD.open(dirD.path()));
-        Entry shared = vaultC.createEntry("Initial text", {}, {});
-        QVERIFY(runSync(vaultC));
-        QVERIFY(runSync(vaultD));
-        QCOMPARE(vaultD.entries().size(), 1);
+        // Synced folder switch: setVaultFolder copies entries to an empty folder,
+        // and adopts an existing vault folder without overwriting it.
+        Backend backend(dir.filePath("localVault"), dir.filePath("cfg.json"), &krA);
+        backend.newEntry();
+        backend.updateCurrentBody("# Moved note\n\nInto Dropbox folder.");
+        backend.flushPendingSave();
+        QCOMPARE(backend.totalEntryCount(), 1);
 
-        Entry modC = vaultC.entry(shared.id);
-        modC.body = "Edited on C";
-        QVERIFY(vaultC.saveEntry(modC));
-        QVERIFY(runSync(vaultC));
+        const QString syncedDir = dir.filePath("Dropbox/Omaday");
+        QVERIFY(backend.setVaultFolder(syncedDir));
+        QCOMPARE(backend.vaultPath(), syncedDir);
+        QVERIFY(backend.isCustomVaultPath());
+        QVERIFY(backend.syncConfigured());
+        QCOMPARE(backend.totalEntryCount(), 1);
+        QCOMPARE(Backend::configuredVaultPath(dir.filePath("cfg.json")), syncedDir);
 
-        Entry modD = vaultD.entry(shared.id);
-        modD.body = "Edited on D";
-        QVERIFY(vaultD.saveEntry(modD));
-        S3SyncStats conflictStats;
-        QVERIFY2(runSync(vaultD, &conflictStats, &syncErr), qPrintable(syncErr));
-        QCOMPARE(conflictStats.conflicts, 1);
-        // Both versions survive in vaultD (original + conflict copy tagged #conflict).
-        QCOMPARE(vaultD.entries().size(), 2);
-        QVERIFY(vaultD.allTags().contains("conflict"));
+        // Adopting another existing vault switches to its entries cleanly.
+        QVERIFY(backend.setVaultFolder(dir.filePath("vaultA")));
+        QVERIFY(backend.encrypted());
+        QVERIFY(backend.locked());
+        QVERIFY(backend.unlockVault("git-pass"));
+        QCOMPARE(backend.totalEntryCount(), 2);
     }
 
     void themeFallsBack() {

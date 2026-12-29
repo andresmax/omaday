@@ -8,10 +8,11 @@ A fast, native, open-source journal for [Omarchy](https://omarchy.org) — inspi
 
 - **Native & instant**: Built with C++17 and Qt Quick (Qt 6), matching Omarchy's native app stack. Follows your Omarchy theme (light and dark), Hyprland corner rounding, and language live.
 - **Calm writing canvas**: Omawrite-style centered Markdown editor with subtle live syntax highlighting and a collapsible sidebar (`Ctrl+\`) for focus mode.
-- **Simple metadata**: Each entry stores an editable date/time, location, and `#tags`, saved atomically as one Markdown file per entry.
-- **Password-encrypted vault**: Optional client-side encryption using `libsodium` (Argon2id key derivation + XChaCha20-Poly1305 AEAD). Filenames are UUIDs so dates, titles, locations, and tags never leak. Unlocked session keys live in your OS session keyring (`libsecret`) and are wiped on lock or screen lock.
-- **Cloudflare R2 / S3 sync**: Bring your own Cloudflare R2 (free tier) or any S3-compatible bucket via built-in AWS SigV4 sync. Credentials are stored in your OS keyring, never in plaintext config files. Conflicts preserve both versions automatically.
-- **Omarchy top-bar plugin (`max.omaday`)**: Shows a subtle journal icon + written-today indicator on your bar. Left-click opens a quick-capture panel with streak counter and inline unlock; right-click launches the full app.
+- **Simple metadata**: Each entry stores an editable date and `#tags`, saved atomically as one Markdown file per entry.
+- **Password-encrypted vault**: Optional client-side encryption using `libsodium` (Argon2id key derivation + XChaCha20-Poly1305 AEAD). Filenames are UUIDs so dates, titles, and tags never leak. Opening Omaday always prompts for your passphrase when encryption is enabled.
+- **Zero-config sync**: Point your vault at any synced folder (Dropbox, Syncthing, Nextcloud) or click once in Settings → Sync to sync with a private GitHub repository (`omaday-vault`) via `gh` CLI (or any Git remote URL).
+- **Day One import**: Import Day One `.json` or `.zip` exports in Settings → Import with automatic deduplication.
+- **Omarchy top-bar plugin (`max.omaday`)**: Shows a subtle journal icon + written-today indicator on your bar. Left-click opens a minimal quick-entry panel; right-click launches the full app.
 - **Headless CLI**: Scriptable commands (`status`, `quick`, `list`, `unlock`, `lock`, `sync`) with `--json` output.
 
 ## Keyboard Shortcuts
@@ -19,10 +20,10 @@ A fast, native, open-source journal for [Omarchy](https://omarchy.org) — inspi
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+N` | New entry |
-| `Ctrl+F` | Search entries |
 | `Ctrl+\` | Toggle sidebar (focus mode) |
 | `Alt+Up` / `Alt+Down` | Previous / next entry |
 | `Ctrl+Shift+S` | Sync now |
+| `Ctrl+Shift+D` | Delete entry |
 | `Ctrl+L` | Lock vault |
 | `Ctrl+,` | Open settings |
 | `F1` / `Ctrl+?` | Show or hide shortcuts |
@@ -47,27 +48,22 @@ omarchy plugin validate ~/.config/omarchy/plugins/max.omaday
 omarchy bar put max.omaday --section right
 ```
 
-## Cloudflare R2 Sync Setup
+## Sync Setup
 
-1. Create a private bucket in Cloudflare R2 and an R2 API Token with **Object Read & Write** permissions for that bucket.
-2. Open **Settings** (`Ctrl+,`) → **Cloudflare R2 Sync**:
-   - **Endpoint URL**: `https://<account-id>.r2.cloudflarestorage.com`
-   - **Bucket**: your bucket name
-   - **Region**: `auto`
-   - **Prefix**: `omaday/` (or any folder prefix)
-   - **Access Key ID** & **Secret Access Key**: saved in your OS keyring (`libsecret`).
-3. Click **Save**, then **Sync now** (`Ctrl+Shift+S`) or enable **Auto-sync**.
+Open **Settings** (`Ctrl+,`) → **Sync** and choose whichever fits your setup:
 
-> If you enable vault encryption first, only AEAD-encrypted blobs and a password-wrapped key file are uploaded to R2.
+1. **Synced folder** (Dropbox, Syncthing, Nextcloud): click **Choose folder…** and pick a folder inside your synced directory. Existing entries are copied automatically.
+2. **GitHub private repo**: click **Connect** (uses `gh` CLI to create or reuse a private `omaday-vault` repository) or paste any Git remote URL. Optionally enable **Auto-sync on save**.
+
+> If you enable vault encryption first, only AEAD-encrypted blobs and a password-wrapped key file are stored in the folder or pushed to GitHub.
 
 ## Vault Layout
 
-Entries live in `~/.local/share/omaday/vault/` (override with `--vault PATH`):
+Entries live in `~/.local/share/omaday/vault/` (configurable in Settings → Sync or via `--vault PATH`):
 
 ```text
 vault/
 ├── vault.json          # format version, encryption mode, Argon2id params, wrapped key
-├── sync-state.json     # local sync cache (not uploaded)
 └── entries/
     ├── <uuid>.md       # unencrypted Markdown with YAML frontmatter
     └── <uuid>.enc      # encrypted AEAD payload (when encryption is enabled)

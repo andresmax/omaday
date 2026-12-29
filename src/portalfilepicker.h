@@ -7,8 +7,8 @@
 #include <QDBusServiceWatcher>
 #include <QVariantMap>
 
-// Native Linux file chooser over xdg-desktop-portal (org.freedesktop.portal.FileChooser),
-// resilient to a portal that stops answering or restarts mid-dialog.
+// Native Linux file and folder chooser over xdg-desktop-portal
+// (org.freedesktop.portal.FileChooser), resilient to portal disconnects.
 class PortalFilePicker : public FilePicker {
     Q_OBJECT
 
@@ -17,14 +17,17 @@ public:
     ~PortalFilePicker() override;
 
     void openFile(const QString &title, const QString &filterName, const QStringList &patterns) override;
+    void openFolder(const QString &title) override;
 
 private slots:
     void onPortalResponse(uint response, const QVariantMap &results);
 
 private:
+    void startRequest(const QString &title, bool directory, const QString &filterName, const QStringList &patterns);
     void cleanupRequest();
 
     QString m_requestPath;
+    bool m_pickingDirectory = false;
     QDBusServiceWatcher m_portalWatcher;
     QDBusPendingCallWatcher *m_pendingCall = nullptr;
 };

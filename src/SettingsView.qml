@@ -19,19 +19,10 @@ Item {
 
     property int activeSection: 0
     property string statusMsg: ""
-    property bool pathStyleEnabled: true
-    property bool autoSyncEnabled: false
 
     function reloadFields() {
         statusMsg = ""
-        endpointInput.text = backend.r2Endpoint
-        bucketInput.text = backend.r2Bucket
-        regionInput.text = backend.r2Region
-        prefixInput.text = backend.r2Prefix
-        accessKeyInput.text = backend.r2AccessKeyId
-        secretKeyInput.text = ""
-        pathStyleEnabled = backend.r2PathStyle
-        autoSyncEnabled = backend.r2AutoSync
+        gitUrlInput.text = ""
         encPass1.text = ""
         encPass2.text = ""
         curPass.text = ""
@@ -70,21 +61,6 @@ Item {
             newPass2.text = ""
             statusMsg = qsTr("Passphrase updated.")
         }
-    }
-
-    function submitSaveR2() {
-        backend.saveR2Settings(
-            endpointInput.text,
-            bucketInput.text,
-            regionInput.text,
-            prefixInput.text,
-            pathStyleEnabled,
-            autoSyncEnabled,
-            accessKeyInput.text,
-            secretKeyInput.text
-        )
-        secretKeyInput.text = ""
-        statusMsg = qsTr("Sync settings saved.")
     }
 
     onVisibleChanged: {
@@ -279,7 +255,7 @@ Item {
                 Repeater {
                     model: [
                         qsTr("Vault & encryption"),
-                        qsTr("Cloudflare R2"),
+                        qsTr("Sync"),
                         qsTr("Import"),
                         qsTr("Shortcuts")
                     ]
@@ -448,7 +424,7 @@ Item {
                                             Layout.fillWidth: true
                                             text: backend.encrypted
                                                 ? qsTr("Encrypted with Argon2id + XChaCha20-Poly1305. Your passphrase is required every time you open Omaday.")
-                                                : qsTr("Unencrypted Markdown files. Encrypting protects entries on disk and in R2, and requires your passphrase every time you open Omaday.")
+                                                : qsTr("Unencrypted Markdown files. Encrypting protects entries on disk and when synced, and requires your passphrase every time you open Omaday.")
                                             font.family: theme.monoFont
                                             font.pixelSize: theme.captionSize
                                             color: root.faintText
@@ -648,7 +624,7 @@ Item {
                     }
 
                     // =========================================================
-                    // Section 1: Cloudflare R2
+                    // Section 1: Sync (Synced folder + GitHub / Git)
                     // =========================================================
                     ColumnLayout {
                         visible: root.activeSection === 1
@@ -656,7 +632,7 @@ Item {
                         spacing: 16
 
                         Label {
-                            text: qsTr("Cloudflare R2")
+                            text: qsTr("Sync")
                             font.family: theme.monoFont
                             font.pixelSize: theme.headingSize
                             font.weight: Font.Medium
@@ -665,16 +641,24 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: qsTr("Sync entries to your own Cloudflare R2 or S3-compatible bucket. Access keys are stored in your OS keyring.")
+                            text: qsTr("Keep your journal in sync across machines with a synced folder or a private GitHub repository.")
                             font.family: theme.monoFont
                             font.pixelSize: theme.captionSize
                             color: root.faintText
                             wrapMode: Text.Wrap
                         }
 
+                        Label {
+                            Layout.topMargin: 4
+                            text: qsTr("SYNCED FOLDER")
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.captionSize
+                            color: root.faintText
+                        }
+
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: r2Card.implicitHeight
+                            Layout.preferredHeight: folderCard.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
                             border.width: root.onePx
@@ -682,7 +666,7 @@ Item {
                             border.color: root.borderSubtle
 
                             ColumnLayout {
-                                id: r2Card
+                                id: folderCard
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 spacing: 0
@@ -691,107 +675,47 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.margins: 16
                                     spacing: 16
-                                    Label {
-                                        Layout.preferredWidth: 140
-                                        text: qsTr("Endpoint URL")
-                                        font.family: theme.monoFont
-                                        font.pixelSize: theme.textSize
-                                        color: theme.foreground
-                                    }
-                                    SettingField {
-                                        id: endpointInput
+
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        placeholder: "https://<account>.r2.cloudflarestorage.com"
-                                        onAccepted: bucketInput.focusInput()
+                                        spacing: 2
+                                        Label {
+                                            text: qsTr("Vault location")
+                                            font.family: theme.monoFont
+                                            font.pixelSize: theme.textSize
+                                            color: theme.foreground
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: backend.vaultPath
+                                            font.family: theme.monoFont
+                                            font.pixelSize: theme.captionSize
+                                            color: root.mutedText
+                                            elide: Text.ElideMiddle
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.topMargin: 2
+                                            text: qsTr("Point your vault at Dropbox, Syncthing, or Nextcloud — each entry is one file, so your sync client handles the rest.")
+                                            font.family: theme.monoFont
+                                            font.pixelSize: theme.captionSize
+                                            color: root.faintText
+                                            wrapMode: Text.Wrap
+                                        }
                                     }
-                                }
 
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.margins: 16
-                                    spacing: 16
-                                    Label {
-                                        Layout.preferredWidth: 140
-                                        text: qsTr("Bucket")
-                                        font.family: theme.monoFont
-                                        font.pixelSize: theme.textSize
-                                        color: theme.foreground
-                                    }
-                                    SettingField {
-                                        id: bucketInput
-                                        Layout.fillWidth: true
-                                        onAccepted: regionInput.focusInput()
-                                    }
-                                }
-
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.margins: 16
-                                    spacing: 16
-                                    Label {
-                                        Layout.preferredWidth: 140
-                                        text: qsTr("Region & prefix")
-                                        font.family: theme.monoFont
-                                        font.pixelSize: theme.textSize
-                                        color: theme.foreground
-                                    }
-                                    SettingField {
-                                        id: regionInput
-                                        Layout.preferredWidth: 110
-                                        onAccepted: prefixInput.focusInput()
-                                    }
-                                    SettingField {
-                                        id: prefixInput
-                                        Layout.fillWidth: true
-                                        onAccepted: accessKeyInput.focusInput()
-                                    }
-                                }
-
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.margins: 16
-                                    spacing: 16
-                                    Label {
-                                        Layout.preferredWidth: 140
-                                        text: qsTr("Access Key ID")
-                                        font.family: theme.monoFont
-                                        font.pixelSize: theme.textSize
-                                        color: theme.foreground
-                                    }
-                                    SettingField {
-                                        id: accessKeyInput
-                                        Layout.fillWidth: true
-                                        onAccepted: secretKeyInput.focusInput()
-                                    }
-                                }
-
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.margins: 16
-                                    spacing: 16
-                                    Label {
-                                        Layout.preferredWidth: 140
-                                        text: qsTr("Secret Access Key")
-                                        font.family: theme.monoFont
-                                        font.pixelSize: theme.textSize
-                                        color: theme.foreground
-                                    }
-                                    SettingField {
-                                        id: secretKeyInput
-                                        Layout.fillWidth: true
-                                        password: true
-                                        placeholder: backend.r2HasSecretKey
-                                            ? qsTr("saved in keyring — enter to replace")
-                                            : ""
-                                        onAccepted: root.submitSaveR2()
+                                    RowLayout {
+                                        spacing: 8
+                                        QuietButton {
+                                            visible: backend.isCustomVaultPath
+                                            label: qsTr("Reset")
+                                            onClicked: backend.resetVaultFolder()
+                                        }
+                                        QuietButton {
+                                            objectName: "chooseVaultFolderButton"
+                                            label: qsTr("Choose folder…")
+                                            onClicked: backend.pickVaultFolder()
+                                        }
                                     }
                                 }
                             }
@@ -799,7 +723,7 @@ Item {
 
                         Label {
                             Layout.topMargin: 4
-                            text: qsTr("BEHAVIOR")
+                            text: qsTr("GITHUB")
                             font.family: theme.monoFont
                             font.pixelSize: theme.captionSize
                             color: root.faintText
@@ -807,7 +731,7 @@ Item {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: behaviorCard.implicitHeight
+                            Layout.preferredHeight: gitCard.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
                             border.width: root.onePx
@@ -815,103 +739,175 @@ Item {
                             border.color: root.borderSubtle
 
                             ColumnLayout {
-                                id: behaviorCard
+                                id: gitCard
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 spacing: 0
 
-                                RowLayout {
+                                ColumnLayout {
+                                    visible: !backend.gitSyncConfigured
                                     Layout.fillWidth: true
-                                    Layout.margins: 16
-                                    spacing: 16
-                                    ColumnLayout {
+                                    spacing: 0
+
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
+                                        Layout.margins: 16
+                                        spacing: 16
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("Private GitHub repository")
+                                                font.family: theme.monoFont
+                                                font.pixelSize: theme.textSize
+                                                color: theme.foreground
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: backend.ghAvailable && backend.ghUser !== ""
+                                                    ? qsTr("Creates or reuses private %1/omaday-vault via GitHub CLI.").arg(backend.ghUser)
+                                                    : qsTr("Creates or reuses a private omaday-vault repo using GitHub CLI (gh).")
+                                                font.family: theme.monoFont
+                                                font.pixelSize: theme.captionSize
+                                                color: root.faintText
+                                                wrapMode: Text.Wrap
+                                            }
+                                        }
+
+                                        QuietButton {
+                                            objectName: "connectGitHubButton"
+                                            label: backend.connectingGitHub
+                                                ? qsTr("Connecting…")
+                                                : (backend.ghAvailable && backend.ghUser !== ""
+                                                    ? qsTr("Connect @%1").arg(backend.ghUser)
+                                                    : qsTr("Connect GitHub"))
+                                            enabledState: !backend.connectingGitHub && !backend.syncing
+                                            onClicked: backend.connectGitHub()
+                                        }
+                                    }
+
+                                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.margins: 16
+                                        spacing: 12
+
                                         Label {
-                                            text: qsTr("Auto-sync on save")
+                                            Layout.preferredWidth: 120
+                                            text: qsTr("Git remote URL")
                                             font.family: theme.monoFont
                                             font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
-                                        Label {
+
+                                        SettingField {
+                                            id: gitUrlInput
                                             Layout.fillWidth: true
-                                            text: qsTr("Upload changed entries automatically after you stop typing.")
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.captionSize
-                                            color: root.faintText
-                                            wrapMode: Text.Wrap
+                                            placeholder: "git@github.com:user/omaday-vault.git"
+                                            onAccepted: {
+                                                if (text.trim() !== "")
+                                                    backend.connectGitRemote(text)
+                                            }
                                         }
-                                    }
-                                    SettingSwitch {
-                                        checked: root.autoSyncEnabled
-                                        onToggled: root.autoSyncEnabled = !root.autoSyncEnabled
+
+                                        QuietButton {
+                                            label: qsTr("Connect")
+                                            enabledState: !backend.connectingGitHub && !backend.syncing && gitUrlInput.text.trim() !== ""
+                                            onClicked: backend.connectGitRemote(gitUrlInput.text)
+                                        }
                                     }
                                 }
 
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
-
-                                RowLayout {
+                                ColumnLayout {
+                                    visible: backend.gitSyncConfigured
                                     Layout.fillWidth: true
-                                    Layout.margins: 16
-                                    spacing: 16
-                                    ColumnLayout {
+                                    spacing: 0
+
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            text: qsTr("Path-style URLs")
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.textSize
-                                            color: theme.foreground
-                                        }
-                                        Label {
+                                        Layout.margins: 16
+                                        spacing: 16
+
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            text: qsTr("Recommended for Cloudflare R2 and MinIO endpoints.")
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.captionSize
-                                            color: root.faintText
-                                            wrapMode: Text.Wrap
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("Connected repository")
+                                                font.family: theme.monoFont
+                                                font.pixelSize: theme.textSize
+                                                color: theme.foreground
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: backend.gitRemoteUrl
+                                                font.family: theme.monoFont
+                                                font.pixelSize: theme.captionSize
+                                                color: root.faintText
+                                                elide: Text.ElideMiddle
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            spacing: 8
+                                            QuietButton {
+                                                label: backend.syncing ? qsTr("Syncing…") : qsTr("Sync now")
+                                                enabledState: !backend.syncing
+                                                onClicked: backend.syncNow()
+                                            }
+                                            QuietButton {
+                                                label: qsTr("Disconnect")
+                                                danger: true
+                                                enabledState: !backend.syncing
+                                                onClicked: backend.disconnectGitRemote()
+                                            }
                                         }
                                     }
-                                    SettingSwitch {
-                                        checked: root.pathStyleEnabled
-                                        onToggled: root.pathStyleEnabled = !root.pathStyleEnabled
-                                    }
-                                }
 
-                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
+                                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
 
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.margins: 16
-                                    spacing: 10
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.margins: 16
+                                        spacing: 16
 
-                                    QuietButton {
-                                        visible: backend.r2AccessKeyId !== "" || backend.r2HasSecretKey
-                                        label: qsTr("Clear keys")
-                                        danger: true
-                                        onClicked: {
-                                            backend.clearR2Credentials()
-                                            accessKeyInput.text = ""
-                                            secretKeyInput.text = ""
-                                            root.statusMsg = qsTr("Credentials cleared.")
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("Auto-sync on save")
+                                                font.family: theme.monoFont
+                                                font.pixelSize: theme.textSize
+                                                color: theme.foreground
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Push changed entries automatically after you stop typing.")
+                                                font.family: theme.monoFont
+                                                font.pixelSize: theme.captionSize
+                                                color: root.faintText
+                                                wrapMode: Text.Wrap
+                                            }
                                         }
-                                    }
 
-                                    Item { Layout.fillWidth: true }
-
-                                    QuietButton {
-                                        visible: backend.syncConfigured
-                                        label: backend.syncing ? qsTr("Syncing…") : qsTr("Sync now")
-                                        enabledState: !backend.syncing
-                                        onClicked: backend.syncNow()
-                                    }
-
-                                    QuietButton {
-                                        label: qsTr("Save")
-                                        onClicked: root.submitSaveR2()
+                                        SettingSwitch {
+                                            checked: backend.gitAutoSync
+                                            onToggled: backend.gitAutoSync = !backend.gitAutoSync
+                                        }
                                     }
                                 }
                             }
+                        }
+
+                        Label {
+                            visible: !backend.encrypted
+                            Layout.fillWidth: true
+                            text: qsTr("Tip: enable encryption in Vault & encryption so only encrypted files leave your device.")
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.captionSize
+                            color: root.faintText
+                            wrapMode: Text.Wrap
                         }
 
                         Label {

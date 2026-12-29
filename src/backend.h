@@ -2,8 +2,8 @@
 
 #include "entry.h"
 #include "filepicker.h"
+#include "gitsync.h"
 #include "keyring.h"
-#include "s3sync.h"
 #include "theme.h"
 #include "vault.h"
 
@@ -43,24 +43,23 @@ class Backend : public QObject {
     Q_PROPERTY(bool writtenToday READ writtenToday NOTIFY entriesChanged)
     Q_PROPERTY(int streak READ streak NOTIFY entriesChanged)
     Q_PROPERTY(QString vaultPath READ vaultPath NOTIFY vaultStateChanged)
+    Q_PROPERTY(bool isCustomVaultPath READ isCustomVaultPath NOTIFY vaultStateChanged)
 
     Q_PROPERTY(QString saveState READ saveState NOTIFY saveStateChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorChanged)
 
-    // Cloudflare R2 / S3-compatible sync configuration & status.
+    // Sync: Synced folder (Dropbox/Syncthing/Nextcloud) & GitHub / Git private repo.
     Q_PROPERTY(bool syncConfigured READ syncConfigured NOTIFY syncConfigChanged)
+    Q_PROPERTY(bool gitSyncConfigured READ gitSyncConfigured NOTIFY syncConfigChanged)
     Q_PROPERTY(bool syncing READ syncing NOTIFY syncStateChanged)
+    Q_PROPERTY(bool connectingGitHub READ connectingGitHub NOTIFY syncStateChanged)
     Q_PROPERTY(QString syncState READ syncState NOTIFY syncStateChanged)
     Q_PROPERTY(QString syncError READ syncError NOTIFY syncStateChanged)
     Q_PROPERTY(QString lastSyncedIso READ lastSyncedIso NOTIFY syncStateChanged)
-    Q_PROPERTY(QString r2Endpoint READ r2Endpoint NOTIFY syncConfigChanged)
-    Q_PROPERTY(QString r2Bucket READ r2Bucket NOTIFY syncConfigChanged)
-    Q_PROPERTY(QString r2Region READ r2Region NOTIFY syncConfigChanged)
-    Q_PROPERTY(QString r2Prefix READ r2Prefix NOTIFY syncConfigChanged)
-    Q_PROPERTY(bool r2PathStyle READ r2PathStyle NOTIFY syncConfigChanged)
-    Q_PROPERTY(bool r2AutoSync READ r2AutoSync NOTIFY syncConfigChanged)
-    Q_PROPERTY(QString r2AccessKeyId READ r2AccessKeyId NOTIFY syncConfigChanged)
-    Q_PROPERTY(bool r2HasSecretKey READ r2HasSecretKey NOTIFY syncConfigChanged)
+    Q_PROPERTY(QString gitRemoteUrl READ gitRemoteUrl NOTIFY syncConfigChanged)
+    Q_PROPERTY(bool gitAutoSync READ gitAutoSync WRITE setGitAutoSync NOTIFY syncConfigChanged)
+    Q_PROPERTY(bool ghAvailable READ ghAvailable NOTIFY ghAuthChanged)
+    Q_PROPERTY(QString ghUser READ ghUser NOTIFY ghAuthChanged)
 
     // Importers (Day One JSON / ZIP).
     Q_PROPERTY(bool importing READ importing NOTIFY importStateChanged)
@@ -105,23 +104,23 @@ public:
     bool writtenToday() const { return !m_vault.isLocked() && m_vault.writtenToday(); }
     int streak() const { return m_vault.isLocked() ? 0 : m_vault.currentStreak(); }
     QString vaultPath() const { return m_vault.directory(); }
+    bool isCustomVaultPath() const { return !m_customVaultPath.isEmpty(); }
 
     QString saveState() const { return m_saveState; }
     QString errorMessage() const { return m_errorMessage; }
 
-    bool syncConfigured() const;
+    bool syncConfigured() const { return gitSyncConfigured() || isCustomVaultPath(); }
+    bool gitSyncConfigured() const { return !m_gitRemoteUrl.trimmed().isEmpty(); }
     bool syncing() const { return m_syncing; }
-    QString syncState() const { return m_syncState; }
+    bool connectingGitHub() const { return m_connectingGitHub; }
+    QString syncState() const;
     QString syncError() const { return m_syncError; }
     QString lastSyncedIso() const { return m_lastSyncedIso; }
-    QString r2Endpoint() const { return m_r2Endpoint; }
-    QString r2Bucket() const { return m_r2Bucket; }
-    QString r2Region() const { return m_r2Region; }
-    QString r2Prefix() const { return m_r2Prefix; }
-    bool r2PathStyle() const { return m_r2PathStyle; }
-    bool r2AutoSync() const { return m_r2AutoSync; }
-    QString r2AccessKeyId() const { return m_r2AccessKeyId; }
-    bool r2HasSecretKey() const { return m_r2HasSecretKey; }
+    QString gitRemoteUrl() const { return m_gitRemoteUrl; }
+    bool gitAutoSync() const { return m_gitAutoSync; }
+    void setGitAutoSync(bool enabled);
+    bool ghAvailable() const { return m_ghAvailable; }
+    QString ghUser() const { return m_ghUser; }
 
     bool importing() const { return m_importing; }
     QString importStatus() const { return m_importStatus; }
@@ -146,12 +145,16 @@ public:
     Q_INVOKABLE bool disableEncryption(const QString &currentPassphrase);
     Q_INVOKABLE bool changePassphrase(const QString &currentPassphrase, const QString &newPassphrase);
 
-    Q_INVOKABLE void saveR2Settings(const QString &endpoint, const QString &bucket,
-                                    const QString &region, const QString &prefix,
-                                    bool pathStyle, bool autoSync,
-                                    const QString &accessKeyId, const QString &secretAccessKey);
-    Q_INVOKABLE void clearR2Credentials();
+    // Synced folder & GitHub/Git sync actions.
+    Q_INVOKABLE void pickVaultFolder();
+    Q_INVOKABLE bool setVaultFolder(const QString &folderPath);
+    Q_INVOKABLE bool resetVaultFolder();
+    Q_INVOKABLE void connectGitHub();
+    Q_INVOKABLE void connectGitRemote(const QString &remoteUrl);
+    Q_INVOKABLE void disconnectGitRemote();
     Q_INVOKABLE void syncNow();
+
+    // Importers.
     Q_INVOKABLE void pickDayOneImport();
     Q_INVOKABLE void importDayOneFile(const QString &filePath);
 
@@ -161,6 +164,7 @@ public:
     void refreshLocaleFormatting();
 
     static QString defaultConfigPath();
+    static QString configuredVaultPath(const QString &configPath = {});
 
 signals:
     void entriesChanged();
@@ -173,6 +177,7 @@ signals:
     void errorChanged();
     void syncConfigChanged();
     void syncStateChanged();
+    void ghAuthChanged();
     void importStateChanged();
     void focusEditorRequested();
 
@@ -191,6 +196,8 @@ private:
     FilePicker *m_filePicker = nullptr;
     const Theme *m_theme = nullptr;
     QString m_configPath;
+    QString m_vaultOverride;
+    QString m_customVaultPath;
     Vault m_vault;
 
     QList<Entry> m_allEntries;
@@ -206,21 +213,17 @@ private:
     QString m_saveState = "idle";
     QString m_errorMessage;
 
-    // R2 / S3 settings.
-    QString m_r2Endpoint;
-    QString m_r2Bucket;
-    QString m_r2Region = "auto";
-    QString m_r2Prefix = "omaday/";
-    bool m_r2PathStyle = true;
-    bool m_r2AutoSync = false;
-    QString m_r2AccessKeyId;
-    bool m_r2HasSecretKey = false;
-
+    // Git / GitHub sync state.
+    QString m_gitRemoteUrl;
+    bool m_gitAutoSync = false;
+    bool m_ghAvailable = false;
+    QString m_ghUser;
+    bool m_connectingGitHub = false;
     bool m_syncing = false;
     QString m_syncState = "idle";
     QString m_syncError;
     QString m_lastSyncedIso;
-    S3Sync m_s3Sync;
+    GitSync m_gitSync;
     QTimer m_autoSyncDebounce;
 
     bool m_importing = false;

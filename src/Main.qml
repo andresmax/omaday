@@ -52,7 +52,18 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Up"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(-1) }
     Shortcut { sequence: "Alt+Down"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(1) }
     Shortcut { sequence: "Ctrl+L"; enabled: backend.encrypted && !backend.locked; onActivated: { win.settingsOpen = false; backend.lockVault() } }
-    Shortcut { sequence: "Ctrl+Shift+S"; enabled: !backend.locked; onActivated: backend.syncNow() }
+    Shortcut {
+        sequence: "Ctrl+Shift+S"
+        enabled: !backend.locked
+        onActivated: {
+            if (backend.gitSyncConfigured) {
+                backend.syncNow()
+            } else {
+                settingsView.activeSection = 1
+                win.settingsOpen = true
+            }
+        }
+    }
     Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && backend.hasSelectedEntry; onActivated: win.askDeleteEntry(backend.selectedEntryId) }
     Shortcut { sequence: "Ctrl+,"; enabled: !backend.locked; onActivated: win.settingsOpen = !win.settingsOpen }
     Shortcut {

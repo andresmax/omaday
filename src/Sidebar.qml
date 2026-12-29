@@ -90,45 +90,6 @@ Item {
             }
         }
 
-        // Plain inline tag filters (only visible when tags exist).
-        Flickable {
-            visible: backend.allTags.length > 0
-            Layout.fillWidth: true
-            Layout.leftMargin: 14
-            Layout.rightMargin: 14
-            Layout.bottomMargin: 8
-            Layout.preferredHeight: 18
-            contentWidth: tagRow.implicitWidth
-            contentHeight: height
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-
-            Row {
-                id: tagRow
-                spacing: 10
-
-                Repeater {
-                    model: backend.allTags
-                    delegate: Label {
-                        required property string modelData
-                        readonly property bool selected: backend.activeTag.toLowerCase() === modelData.toLowerCase()
-                        text: "#" + modelData
-                        font.family: theme.monoFont
-                        font.pixelSize: theme.captionSize
-                        color: selected ? theme.accent
-                             : tagHover.hovered ? theme.foreground : root.faintText
-
-                        HoverHandler { id: tagHover }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: backend.activeTag = selected ? "" : modelData
-                        }
-                    }
-                }
-            }
-        }
-
         // Entry list grouped by month — compact rhythm matching max.notes.
         Item {
             Layout.fillWidth: true
@@ -283,10 +244,11 @@ Item {
                 hoverColor: backend.syncState === "error" ? theme.colors.red : theme.foreground
                 tip: backend.syncing ? qsTr("Syncing…")
                     : backend.syncState === "error" ? (backend.syncError !== "" ? backend.syncError : qsTr("Sync error"))
+                    : !backend.gitSyncConfigured && backend.isCustomVaultPath ? qsTr("Synced folder active")
                     : backend.syncState === "synced" ? qsTr("Synced — click to sync now")
                     : backend.syncConfigured ? qsTr("Sync now")
-                    : qsTr("Cloud sync not configured")
-                onClicked: backend.syncConfigured ? backend.syncNow() : root.settingsRequested(1)
+                    : qsTr("Sync not configured")
+                onClicked: backend.gitSyncConfigured ? backend.syncNow() : root.settingsRequested(1)
 
                 SequentialAnimation on opacity {
                     running: backend.syncing

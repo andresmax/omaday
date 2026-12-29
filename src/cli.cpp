@@ -1,7 +1,7 @@
 #include "cli.h"
 #include "backend.h"
 #include "dayoneimport.h"
-#include "s3sync.h"
+#include "gitsync.h"
 #include "vault.h"
 
 #include <QCoreApplication>
@@ -53,7 +53,7 @@ void printHelp() {
               << "  omaday quick [--text TEXT] [--tags A,B] [--location LOC] [--new] [--vault PATH] [--json]\n"
               << "  omaday list [--tag TAG] [--query Q] [--limit N] [--vault PATH] [--json]\n"
               << "  omaday import dayone FILE [--vault PATH] [--json]   Import Day One JSON/ZIP export\n"
-              << "  omaday sync [--vault PATH] [--json]     Sync vault with configured Cloudflare R2 / S3 bucket\n";
+              << "  omaday sync [--vault PATH] [--json]     Sync vault with configured GitHub / Git remote\n";
 }
 
 QString firstCommand(const QStringList &args) {
@@ -143,7 +143,8 @@ int run(const QStringList &args, Keyring *injectedKeyring) {
     Vault vault(keyring);
     vault.setWatchDirectory(false);
     QString err;
-    if (!vault.open(vaultPath, &err)) {
+    const QString effectiveVault = vaultPath.isEmpty() ? Backend::configuredVaultPath() : vaultPath;
+    if (!vault.open(effectiveVault, &err)) {
         printError(err, json);
         return 1;
     }
@@ -318,34 +319,33 @@ int run(const QStringList &args, Keyring *injectedKeyring) {
 
     if (command == "sync") {
         QFile cfgFile(Backend::defaultConfigPath());
-        S3Config cfg;
+        QString remoteUrl;
         if (cfgFile.open(QIODevice::ReadOnly)) {
-            const QJsonObject r2 = QJsonDocument::fromJson(cfgFile.readAll()).object().value("r2").toObject();
-            cfg.endpoint = r2.value("endpoint").toString();
-            cfg.bucket = r2.value("bucket").toString();
-            cfg.region = r2.value("region").toString("auto");
-            cfg.prefix = r2.value("prefix").toString("omaday/");
-            cfg.pathStyle = r2.value("pathStyle").toBool(true);
+            remoteUrl = QJsonDocument::fromJson(cfgFile.readAll())
+                            .object()
+                            .value("gitSync")
+                            .toObject()
+                            .value("remoteUrl")
+                            .toString()
+                            .trimmed();
         }
-        cfg.accessKeyId = keyring->loadSecret("r2-access-key-id");
-        cfg.secretAccessKey = keyring->loadSecret("r2-secret-access-key");
-        if (!cfg.isValid()) {
-            printError("Cloudflare R2 sync is not configured. Configure it in Settings first.", json);
+        if (remoteUrl.isEmpty()) {
+            printError("GitHub / Git sync is not configured. Set it up in Settings → Sync first.", json);
             return 1;
         }
 
-        S3Sync syncer;
+        GitSync syncer;
         QEventLoop loop;
         bool syncOk = false;
-        S3SyncStats stats;
+        QString lastIso;
         QString syncErr;
-        QObject::connect(&syncer, &S3Sync::finished, &loop, [&](bool ok, const S3SyncStats &s, const QString &e) {
+        QObject::connect(&syncer, &GitSync::finished, &loop, [&](bool ok, const QString &iso, const QString &e) {
             syncOk = ok;
-            stats = s;
+            lastIso = iso;
             syncErr = e;
             loop.quit();
         });
-        syncer.startSync(&vault, cfg);
+        syncer.startSync(&vault, remoteUrl);
         loop.exec();
 
         if (!syncOk) {
@@ -355,15 +355,10 @@ int run(const QStringList &args, Keyring *injectedKeyring) {
         if (json) {
             QJsonObject obj;
             obj.insert("ok", true);
-            obj.insert("uploaded", stats.uploaded);
-            obj.insert("downloaded", stats.downloaded);
-            obj.insert("conflicts", stats.conflicts);
-            obj.insert("lastSyncedIso", stats.lastSyncedIso);
+            obj.insert("lastSyncedIso", lastIso);
             printJson(obj);
         } else {
-            std::cout << "Synced: " << stats.uploaded << " uploaded, "
-                      << stats.downloaded << " downloaded, "
-                      << stats.conflicts << " conflicts.\n";
+            std::cout << "Synced with " << remoteUrl.toStdString() << ".\n";
         }
         return 0;
     }

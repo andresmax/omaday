@@ -20,8 +20,46 @@
 
 namespace {
 
-constexpr char kR2AccessKeyAccount[] = "r2-access-key-id";
-constexpr char kR2SecretKeyAccount[] = "r2-secret-access-key";
+bool copyVaultFiles(const QString &srcDir, const QString &dstDir, QString *error) {
+    if (!QDir().mkpath(dstDir + "/entries")) {
+        if (error)
+            *error = QStringLiteral("Could not create folder %1").arg(dstDir);
+        return false;
+    }
+    auto copyAtomic = [error](const QString &from, const QString &to) -> bool {
+        QFile in(from);
+        if (!in.open(QIODevice::ReadOnly)) {
+            if (error)
+                *error = in.errorString();
+            return false;
+        }
+        QSaveFile out(to);
+        out.setDirectWriteFallback(false);
+        if (!out.open(QIODevice::WriteOnly)) {
+            if (error)
+                *error = out.errorString();
+            return false;
+        }
+        const QByteArray bytes = in.readAll();
+        if (out.write(bytes) != bytes.size() || !out.commit()) {
+            if (error)
+                *error = out.errorString();
+            return false;
+        }
+        return true;
+    };
+
+    const QString srcMeta = srcDir + "/vault.json";
+    if (QFileInfo::exists(srcMeta) && !copyAtomic(srcMeta, dstDir + "/vault.json"))
+        return false;
+
+    const QDir entries(srcDir + "/entries");
+    for (const QFileInfo &info : entries.entryInfoList({"*.md", "*.enc"}, QDir::Files)) {
+        if (!copyAtomic(info.filePath(), dstDir + "/entries/" + info.fileName()))
+            return false;
+    }
+    return true;
+}
 
 } // namespace
 
@@ -34,14 +72,17 @@ Backend::Backend(const QString &vaultPath, const QString &configPath,
       m_filePicker(filePicker ? filePicker : m_ownedFilePicker.get()),
       m_theme(theme),
       m_configPath(configPath.isEmpty() ? defaultConfigPath() : configPath),
+      m_vaultOverride(vaultPath),
       m_vault(m_keyring, this) {
     loadConfig();
 
     connect(m_filePicker, &FilePicker::fileSelected, this, &Backend::importDayOneFile);
+    connect(m_filePicker, &FilePicker::folderSelected, this, &Backend::setVaultFolder);
     connect(m_filePicker, &FilePicker::failed, this, [this](const QString &err) {
         m_importError = true;
         m_importStatus = err;
         emit importStateChanged();
+        setError(err);
     });
 
     m_saveDebounce.setSingleShot(true);
@@ -49,15 +90,40 @@ Backend::Backend(const QString &vaultPath, const QString &configPath,
     connect(&m_saveDebounce, &QTimer::timeout, this, &Backend::commitCurrentSave);
 
     m_autoSyncDebounce.setSingleShot(true);
-    m_autoSyncDebounce.setInterval(2500);
+    m_autoSyncDebounce.setInterval(4000);
     connect(&m_autoSyncDebounce, &QTimer::timeout, this, &Backend::syncNow);
 
-    connect(&m_s3Sync, &S3Sync::finished, this, [this](bool ok, const S3SyncStats &stats, const QString &err) {
+    connect(&m_gitSync, &GitSync::ghAuthChecked, this, [this](bool available, const QString &user) {
+        if (m_ghAvailable != available || m_ghUser != user) {
+            m_ghAvailable = available;
+            m_ghUser = user;
+            emit ghAuthChanged();
+        }
+    });
+
+    connect(&m_gitSync, &GitSync::githubConnected, this, [this](bool ok, const QString &remoteUrl, const QString &err) {
+        m_connectingGitHub = false;
+        if (ok) {
+            m_gitRemoteUrl = remoteUrl;
+            m_syncError.clear();
+            m_syncState = "idle";
+            saveConfig();
+            emit syncConfigChanged();
+            emit syncStateChanged();
+            syncNow();
+        } else {
+            m_syncState = "error";
+            m_syncError = err;
+            emit syncStateChanged();
+        }
+    });
+
+    connect(&m_gitSync, &GitSync::finished, this, [this](bool ok, const QString &iso, const QString &err) {
         m_syncing = false;
         if (ok) {
             m_syncState = "synced";
             m_syncError.clear();
-            m_lastSyncedIso = stats.lastSyncedIso;
+            m_lastSyncedIso = iso;
             saveConfig();
         } else {
             m_syncState = "error";
@@ -83,14 +149,18 @@ Backend::Backend(const QString &vaultPath, const QString &configPath,
     // auto-unlocking from the session keyring.
     m_vault.setUseSessionKeyring(false);
 
-    const QString effectiveVault = !vaultPath.isEmpty() ? vaultPath : Vault::defaultVaultPath();
+    const QString effectiveVault = !m_vaultOverride.isEmpty()
+        ? m_vaultOverride
+        : (!m_customVaultPath.isEmpty() ? m_customVaultPath : Vault::defaultVaultPath());
     QString err;
     if (!m_vault.open(effectiveVault, &err))
         setError(err);
 
-    // Only watch system screen lock signals when running against the real desktop keyring.
-    if (!keyring)
+    // Only watch system screen lock & probe gh auth when running in desktop mode.
+    if (!keyring) {
         m_vault.enableScreenLockWatcher();
+        m_gitSync.checkGhAuth();
+    }
 
     refreshEntries();
 }
@@ -104,25 +174,24 @@ QString Backend::defaultConfigPath() {
     return (cfg.isEmpty() ? QDir::homePath() + "/.config" : cfg) + "/omaday/config.json";
 }
 
+QString Backend::configuredVaultPath(const QString &configPath) {
+    QFile file(configPath.isEmpty() ? defaultConfigPath() : configPath);
+    if (!file.open(QIODevice::ReadOnly))
+        return Vault::defaultVaultPath();
+    const QString custom = QJsonDocument::fromJson(file.readAll()).object().value("vaultPath").toString().trimmed();
+    return custom.isEmpty() ? Vault::defaultVaultPath() : custom;
+}
+
 void Backend::loadConfig() {
     QFile file(m_configPath);
     if (file.open(QIODevice::ReadOnly)) {
         const QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
         m_sidebarVisible = obj.value("sidebarVisible").toBool(true);
-        const QJsonObject r2 = obj.value("r2").toObject();
-        m_r2Endpoint = r2.value("endpoint").toString();
-        m_r2Bucket = r2.value("bucket").toString();
-        m_r2Region = r2.value("region").toString("auto");
-        if (m_r2Region.isEmpty())
-            m_r2Region = "auto";
-        m_r2Prefix = r2.value("prefix").toString("omaday/");
-        m_r2PathStyle = r2.value("pathStyle").toBool(true);
-        m_r2AutoSync = r2.value("autoSync").toBool(false);
-        m_lastSyncedIso = r2.value("lastSyncedIso").toString();
-    }
-    if (m_keyring) {
-        m_r2AccessKeyId = m_keyring->loadSecret(kR2AccessKeyAccount);
-        m_r2HasSecretKey = !m_keyring->loadSecret(kR2SecretKeyAccount).isEmpty();
+        m_customVaultPath = obj.value("vaultPath").toString().trimmed();
+        const QJsonObject git = obj.value("gitSync").toObject();
+        m_gitRemoteUrl = git.value("remoteUrl").toString().trimmed();
+        m_gitAutoSync = git.value("autoSync").toBool(false);
+        m_lastSyncedIso = git.value("lastSyncedIso").toString();
     }
 }
 
@@ -130,20 +199,18 @@ void Backend::saveConfig() const {
     const QFileInfo info(m_configPath);
     QDir().mkpath(info.absolutePath());
 
-    QJsonObject r2;
-    r2.insert("endpoint", m_r2Endpoint);
-    r2.insert("bucket", m_r2Bucket);
-    r2.insert("region", m_r2Region);
-    r2.insert("prefix", m_r2Prefix);
-    r2.insert("pathStyle", m_r2PathStyle);
-    r2.insert("autoSync", m_r2AutoSync);
+    QJsonObject git;
+    git.insert("remoteUrl", m_gitRemoteUrl);
+    git.insert("autoSync", m_gitAutoSync);
     if (!m_lastSyncedIso.isEmpty())
-        r2.insert("lastSyncedIso", m_lastSyncedIso);
+        git.insert("lastSyncedIso", m_lastSyncedIso);
 
     QJsonObject root;
     root.insert("version", 1);
     root.insert("sidebarVisible", m_sidebarVisible);
-    root.insert("r2", r2);
+    if (!m_customVaultPath.isEmpty())
+        root.insert("vaultPath", m_customVaultPath);
+    root.insert("gitSync", git);
 
     QSaveFile file(m_configPath);
     file.setDirectWriteFallback(false);
@@ -163,6 +230,14 @@ QString Backend::currentDateText() const {
 
 QString Backend::currentTimeText() const {
     return m_current.created.isValid() ? m_current.created.toLocalTime().toString("HH:mm") : QString();
+}
+
+QString Backend::syncState() const {
+    if (m_syncing || m_connectingGitHub)
+        return "syncing";
+    if (!gitSyncConfigured() && isCustomVaultPath())
+        return "synced";
+    return m_syncState;
 }
 
 void Backend::setSearchQuery(const QString &query) {
@@ -189,17 +264,17 @@ void Backend::setSidebarVisible(bool visible) {
     emit uiConfigChanged();
 }
 
-bool Backend::syncConfigured() const {
-    return !m_r2Endpoint.trimmed().isEmpty()
-           && !m_r2Bucket.trimmed().isEmpty()
-           && !m_r2AccessKeyId.trimmed().isEmpty()
-           && m_r2HasSecretKey;
+void Backend::setGitAutoSync(bool enabled) {
+    if (m_gitAutoSync == enabled)
+        return;
+    m_gitAutoSync = enabled;
+    saveConfig();
+    emit syncConfigChanged();
 }
 
 void Backend::refreshEntries() {
     m_allEntries = m_vault.isLocked() ? QList<Entry>{} : m_vault.entries();
 
-    // Preserve active selection if it still exists; otherwise pick the newest entry.
     if (m_vault.isLocked()) {
         m_selectedId.clear();
         m_current = Entry{};
@@ -440,6 +515,8 @@ void Backend::deleteEntry(const QString &id) {
         return;
     }
     refreshEntries();
+    if (m_gitAutoSync && gitSyncConfigured())
+        m_autoSyncDebounce.start();
 }
 
 void Backend::deleteCurrentEntry() {
@@ -449,7 +526,6 @@ void Backend::deleteCurrentEntry() {
     m_dirty = false;
     const QString toDelete = m_selectedId;
 
-    // Pick neighbor before deleting so the selection moves smoothly.
     QString nextId;
     for (int i = 0; i < m_filteredEntries.size(); ++i) {
         if (m_filteredEntries.at(i).toMap().value("id").toString() == toDelete) {
@@ -476,6 +552,8 @@ void Backend::deleteCurrentEntry() {
     emit selectionChanged();
     emit currentStatsChanged();
     refreshEntries();
+    if (m_gitAutoSync && gitSyncConfigured())
+        m_autoSyncDebounce.start();
 }
 
 void Backend::scheduleSave() {
@@ -502,7 +580,7 @@ void Backend::commitCurrentSave() {
     m_current = m_vault.entry(m_selectedId);
     m_saveState = "saved";
     emit saveStateChanged();
-    if (m_r2AutoSync && syncConfigured())
+    if (m_gitAutoSync && gitSyncConfigured())
         m_autoSyncDebounce.start();
 }
 
@@ -561,75 +639,101 @@ bool Backend::changePassphrase(const QString &currentPassphrase, const QString &
     return true;
 }
 
-void Backend::saveR2Settings(const QString &endpoint, const QString &bucket,
-                             const QString &region, const QString &prefix,
-                             bool pathStyle, bool autoSync,
-                             const QString &accessKeyId, const QString &secretAccessKey) {
-    m_r2Endpoint = endpoint.trimmed();
-    while (m_r2Endpoint.endsWith('/'))
-        m_r2Endpoint.chop(1);
-    m_r2Bucket = bucket.trimmed();
-    m_r2Region = region.trimmed().isEmpty() ? QStringLiteral("auto") : region.trimmed();
-    m_r2Prefix = prefix.trimmed();
-    if (!m_r2Prefix.isEmpty() && !m_r2Prefix.endsWith('/'))
-        m_r2Prefix += '/';
-    m_r2PathStyle = pathStyle;
-    m_r2AutoSync = autoSync;
-
-    if (m_keyring) {
-        if (!accessKeyId.trimmed().isEmpty()) {
-            m_r2AccessKeyId = accessKeyId.trimmed();
-            m_keyring->storeSecret(kR2AccessKeyAccount, m_r2AccessKeyId);
-        }
-        if (!secretAccessKey.isEmpty()) {
-            m_keyring->storeSecret(kR2SecretKeyAccount, secretAccessKey);
-            m_r2HasSecretKey = true;
-        }
-    }
-
-    saveConfig();
-    emit syncConfigChanged();
+void Backend::pickVaultFolder() {
+    m_filePicker->openFolder(tr("Choose vault folder"));
 }
 
-void Backend::clearR2Credentials() {
-    if (m_keyring) {
-        m_keyring->clearSecret(kR2AccessKeyAccount);
-        m_keyring->clearSecret(kR2SecretKeyAccount);
+bool Backend::setVaultFolder(const QString &folderPath) {
+    const QString target = QDir::cleanPath(folderPath.trimmed());
+    if (target.isEmpty() || target == m_vault.directory())
+        return false;
+    flushPendingSave();
+
+    // If the chosen folder does not already contain a vault, copy current entries into it
+    // so switching to Dropbox / Syncthing / Nextcloud preserves everything cleanly.
+    const bool adoptingExisting = QFileInfo::exists(target + "/vault.json");
+    if (!adoptingExisting) {
+        QString copyErr;
+        if (!copyVaultFiles(m_vault.directory(), target, &copyErr)) {
+            setError(copyErr);
+            return false;
+        }
     }
-    m_r2AccessKeyId.clear();
-    m_r2HasSecretKey = false;
+
+    QString openErr;
+    if (!m_vault.open(target, &openErr)) {
+        setError(openErr);
+        return false;
+    }
+
+    m_vaultOverride.clear();
+    m_customVaultPath = (target == QDir::cleanPath(Vault::defaultVaultPath())) ? QString() : target;
+    saveConfig();
+    m_selectedId.clear();
+    m_current = Entry{};
+    refreshEntries();
+    emit vaultStateChanged();
     emit syncConfigChanged();
+    emit syncStateChanged();
+    return true;
+}
+
+bool Backend::resetVaultFolder() {
+    return setVaultFolder(Vault::defaultVaultPath());
+}
+
+void Backend::connectGitHub() {
+    if (m_connectingGitHub || m_syncing)
+        return;
+    flushPendingSave();
+    m_connectingGitHub = true;
+    m_syncError.clear();
+    emit syncStateChanged();
+    m_gitSync.connectGitHub(&m_vault);
+}
+
+void Backend::connectGitRemote(const QString &remoteUrl) {
+    if (m_connectingGitHub || m_syncing)
+        return;
+    flushPendingSave();
+    m_connectingGitHub = true;
+    m_syncError.clear();
+    emit syncStateChanged();
+    m_gitSync.connectRemote(&m_vault, remoteUrl);
+}
+
+void Backend::disconnectGitRemote() {
+    m_autoSyncDebounce.stop();
+    m_gitSync.disconnectRemote(&m_vault);
+    m_gitRemoteUrl.clear();
+    m_gitAutoSync = false;
+    m_syncError.clear();
+    m_syncState = "idle";
+    saveConfig();
+    emit syncConfigChanged();
+    emit syncStateChanged();
 }
 
 void Backend::syncNow() {
-    if (m_syncing)
+    if (m_syncing || m_connectingGitHub)
         return;
-    if (!syncConfigured()) {
+    if (!gitSyncConfigured()) {
+        if (isCustomVaultPath()) {
+            m_vault.reloadFromDisk();
+            emit syncStateChanged();
+            return;
+        }
         m_syncState = "error";
-        m_syncError = tr("Configure Cloudflare R2 in Settings first.");
+        m_syncError = tr("Connect GitHub or pick a synced folder in Settings first.");
         emit syncStateChanged();
         return;
     }
     flushPendingSave();
-    S3Config cfg;
-    cfg.endpoint = m_r2Endpoint;
-    cfg.bucket = m_r2Bucket;
-    cfg.region = m_r2Region;
-    cfg.prefix = m_r2Prefix;
-    cfg.pathStyle = m_r2PathStyle;
-    cfg.accessKeyId = m_r2AccessKeyId;
-    cfg.secretAccessKey = m_keyring ? m_keyring->loadSecret(kR2SecretKeyAccount) : QString();
-    if (!cfg.isValid()) {
-        m_syncState = "error";
-        m_syncError = tr("Configure Cloudflare R2 in Settings first.");
-        emit syncStateChanged();
-        return;
-    }
     m_syncing = true;
     m_syncState = "syncing";
     m_syncError.clear();
     emit syncStateChanged();
-    m_s3Sync.startSync(&m_vault, cfg);
+    m_gitSync.startSync(&m_vault, m_gitRemoteUrl);
 }
 
 void Backend::refreshLocaleFormatting() {
@@ -654,8 +758,6 @@ void Backend::importDayOneFile(const QString &filePath) {
     m_importStatus.clear();
     emit importStateChanged();
 
-    // Parse JSON / unpack ZIP off the GUI thread while holding a QEventLoopLocker
-    // so the UI stays responsive even on large multi-year Day One archives.
     QPointer<Backend> self(this);
     auto *locker = new QEventLoopLocker();
     QThread *worker = QThread::create([self, filePath, locker] {
@@ -703,7 +805,7 @@ void Backend::importDayOneFile(const QString &filePath) {
             }
             emit self->importStateChanged();
             self->refreshEntries();
-            if (imported > 0 && self->m_r2AutoSync && self->syncConfigured())
+            if (imported > 0 && self->m_gitAutoSync && self->gitSyncConfigured())
                 self->m_autoSyncDebounce.start();
         }, Qt::QueuedConnection);
     });

@@ -2,7 +2,6 @@
 
 #include <QDBusArgument>
 #include <QDBusConnection>
-#include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDBusMetaType>
 #include <QDBusReply>
@@ -108,7 +107,17 @@ void PortalFilePicker::cleanupRequest() {
 }
 
 void PortalFilePicker::openFile(const QString &title, const QString &filterName, const QStringList &patterns) {
+    startRequest(title, false, filterName, patterns);
+}
+
+void PortalFilePicker::openFolder(const QString &title) {
+    startRequest(title, true, {}, {});
+}
+
+void PortalFilePicker::startRequest(const QString &title, bool directory,
+                                    const QString &filterName, const QStringList &patterns) {
     cleanupRequest();
+    m_pickingDirectory = directory;
 
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
@@ -123,7 +132,6 @@ void PortalFilePicker::openFile(const QString &title, const QString &filterName,
     sender.replace('.', '_');
     m_requestPath = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
 
-    // Subscribe to Response before sending OpenFile so fast replies are never missed.
     bus.connect(kPortalService, m_requestPath, kRequestIface, "Response",
                 this, SLOT(onPortalResponse(uint,QVariantMap)));
 
@@ -131,8 +139,9 @@ void PortalFilePicker::openFile(const QString &title, const QString &filterName,
     options.insert("handle_token", token);
     options.insert("modal", true);
     options.insert("multiple", false);
-
-    if (!patterns.isEmpty()) {
+    if (directory) {
+        options.insert("directory", true);
+    } else if (!patterns.isEmpty()) {
         PortalFilter filter;
         filter.name = filterName.isEmpty() ? QStringLiteral("Files") : filterName;
         for (const QString &pat : patterns)
@@ -169,6 +178,7 @@ void PortalFilePicker::openFile(const QString &title, const QString &filterName,
 }
 
 void PortalFilePicker::onPortalResponse(uint response, const QVariantMap &results) {
+    const bool dir = m_pickingDirectory;
     cleanupRequest();
     if (response != 0) {
         emit cancelled();
@@ -181,8 +191,11 @@ void PortalFilePicker::onPortalResponse(uint response, const QVariantMap &result
     }
     const QString localPath = QUrl(uris.first()).toLocalFile();
     if (localPath.isEmpty()) {
-        emit failed(QStringLiteral("Selected file is not a local path."));
+        emit failed(QStringLiteral("Selected path is not a local path."));
         return;
     }
-    emit fileSelected(localPath);
+    if (dir)
+        emit folderSelected(localPath);
+    else
+        emit fileSelected(localPath);
 }
