@@ -36,7 +36,7 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // Subtle "+ New entry" bar matching max.notes' "+ New note".
+        // Subtle centered "+ New entry" button (borderless, soft hover fill).
         Rectangle {
             objectName: "newEntryButton"
             Layout.fillWidth: true
@@ -47,19 +47,16 @@ Item {
             Layout.preferredHeight: newEntryLabel.implicitHeight + 14
             radius: Math.min(6, theme.radius)
             color: newEntryHover.hovered
-                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.12)
-                : Qt.rgba(root.mutedText.r, root.mutedText.g, root.mutedText.b, 0.14)
-            border.width: newEntryHover.hovered ? root.onePx : 0
-            border.pixelAligned: false
-            border.color: theme.accent
+                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
+                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.06 : 0.05)
+
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             HoverHandler { id: newEntryHover }
 
             RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                spacing: 8
+                anchors.centerIn: parent
+                spacing: 6
 
                 ToolButton {
                     Layout.preferredWidth: 14
@@ -75,17 +72,15 @@ Item {
                     icon.source: "qrc:/icons/plus.svg"
                     icon.width: 13
                     icon.height: 13
-                    icon.color: newEntryHover.hovered ? theme.accent : root.mutedText
+                    icon.color: newEntryHover.hovered ? theme.foreground : root.mutedText
                 }
 
                 Label {
                     id: newEntryLabel
-                    Layout.fillWidth: true
                     text: qsTr("New entry")
                     font.family: theme.monoFont
                     font.pixelSize: theme.textSize
                     color: theme.foreground
-                    elide: Text.ElideRight
                 }
             }
 
@@ -182,11 +177,8 @@ Item {
                     height: rowCol.implicitHeight + 12
                     radius: Math.min(6, theme.radius)
                     color: rowItem.isCurrent
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.07 : 0.06)
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.07)
                         : (rowHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04) : "transparent")
-                    border.width: rowItem.isCurrent ? root.onePx : 0
-                    border.pixelAligned: false
-                    border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
 
                     HoverHandler { id: rowHover }
 
