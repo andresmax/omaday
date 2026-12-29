@@ -174,15 +174,14 @@ Item {
 
                     HoverHandler { id: rowHover }
 
-                    // Subtle 2px vertical marker for the selected entry.
+                    // Subtle 2px vertical accent marker for the selected entry.
                     Rectangle {
                         visible: rowItem.isCurrent
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         width: 2
                         height: rowCol.implicitHeight
-                        color: theme.foreground
-                        opacity: 0.7
+                        color: theme.accent
                     }
 
                     ColumnLayout {
