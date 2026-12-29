@@ -231,7 +231,9 @@ Item {
                                 text: rowItem.modelData.dayNumber
                                 font.family: theme.monoFont
                                 font.pixelSize: theme.captionSize
-                                color: rowItem.isCurrent ? root.mutedText : root.faintText
+                                color: (rowItem.isCurrent || rowHover.hovered)
+                                    ? theme.accent
+                                    : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.78)
                             }
 
                             Label {

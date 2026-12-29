@@ -236,7 +236,7 @@ Item {
                                                                 : String(modelData.year)
                                                             font.family: theme.monoFont
                                                             font.pixelSize: theme.captionSize
-                                                            color: root.mutedText
+                                                            color: theme.accent
                                                         }
 
                                                         Label {
@@ -373,7 +373,7 @@ Item {
                                         text: backend.archiveMemory.dateLabel || ""
                                         font.family: theme.monoFont
                                         font.pixelSize: theme.captionSize
-                                        color: root.mutedText
+                                        color: theme.accent
                                     }
 
                                     Rectangle {
