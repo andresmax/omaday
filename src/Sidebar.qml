@@ -239,18 +239,6 @@ Item {
 
                     HoverHandler { id: rowHover }
 
-                    // Subtle 2px vertical accent bar on the selected entry.
-                    Rectangle {
-                        visible: rowItem.isCurrent
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 1
-                        width: 2
-                        height: Math.max(14, rowItem.height - 10)
-                        radius: 1
-                        color: theme.accent
-                    }
-
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
