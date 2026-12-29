@@ -16,20 +16,40 @@ void MarkdownHighlighter::highlightBlock(const QString &text) {
 
     const QColor fg = m_theme ? m_theme->foreground() : QColor("#e6e6e9");
     const QColor accent = m_theme ? m_theme->accent() : QColor("#FFD60A");
-    const QColor muted = m_theme ? m_theme->colors().value("muted", fg).value<QColor>() : QColor("#6c6c78");
+    const QColor muted = m_theme
+        ? (m_theme->light() ? fg.lighter(165) : fg.darker(165))
+        : QColor("#6c6c78");
     const QColor codeColor = m_theme ? m_theme->colors().value("cyan", accent).value<QColor>() : QColor("#7dcfff");
 
     QTextCharFormat markerFmt;
     markerFmt.setForeground(muted);
 
-    // Headings (# .. ######) — calm bold styling like max.notes without jarring jumps.
+    // Headings (# .. ######)
     static const QRegularExpression headingRe(R"(^(#{1,6})\s+(.+)$)");
     if (const auto m = headingRe.match(text); m.hasMatch()) {
+        const int level = m.captured(1).size();
         QTextCharFormat headingFmt;
-        headingFmt.setFontWeight(QFont::DemiBold);
+        headingFmt.setFontWeight(level <= 2 ? QFont::Bold : QFont::DemiBold);
         headingFmt.setForeground(fg);
+        if (level == 1)
+            headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 3);
+        else if (level == 2)
+            headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 2);
+        else if (level == 3)
+            headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 1);
         setFormat(0, text.size(), headingFmt);
-        setFormat(0, m.captured(1).size(), markerFmt);
+
+        QTextCharFormat hashFmt = headingFmt;
+        hashFmt.setForeground(muted);
+        hashFmt.setFontWeight(QFont::Normal);
+        setFormat(0, m.captured(1).size(), hashFmt);
+        return;
+    }
+
+    // Horizontal rules (---, ***, ___)
+    static const QRegularExpression hrRe(R"(^\s*([-*_])\s*\1\s*\1[\s\1]*$)");
+    if (hrRe.match(text).hasMatch()) {
+        setFormat(0, text.size(), markerFmt);
         return;
     }
 
@@ -46,13 +66,30 @@ void MarkdownHighlighter::highlightBlock(const QString &text) {
         return;
     }
 
-    // List markers (-, *, +, 1.)
-    static const QRegularExpression listRe(R"(^\s*([-*+]|\d+\.)\s+)");
-    if (const auto m = listRe.match(text); m.hasMatch()) {
-        QTextCharFormat bulletFmt;
-        bulletFmt.setForeground(accent);
-        bulletFmt.setFontWeight(QFont::DemiBold);
-        setFormat(m.capturedStart(1), m.capturedLength(1), bulletFmt);
+    // Task list items (- [ ] / - [x])
+    static const QRegularExpression taskRe(R"(^\s*[-*+]\s+(\[([ xX])\])\s+(.*)$)");
+    if (const auto m = taskRe.match(text); m.hasMatch()) {
+        QTextCharFormat boxFmt;
+        boxFmt.setForeground(accent);
+        boxFmt.setFontWeight(QFont::DemiBold);
+        setFormat(0, m.capturedEnd(1), boxFmt);
+        const bool checked = m.captured(2).compare("x", Qt::CaseInsensitive) == 0;
+        if (checked) {
+            QTextCharFormat doneFmt;
+            doneFmt.setForeground(muted);
+            doneFmt.setFontStrikeOut(true);
+            setFormat(m.capturedStart(3), m.capturedLength(3), doneFmt);
+            return;
+        }
+    } else {
+        // List markers (-, *, +, 1.)
+        static const QRegularExpression listRe(R"(^\s*([-*+]|\d+\.)\s+)");
+        if (const auto m = listRe.match(text); m.hasMatch()) {
+            QTextCharFormat bulletFmt;
+            bulletFmt.setForeground(accent);
+            bulletFmt.setFontWeight(QFont::DemiBold);
+            setFormat(m.capturedStart(1), m.capturedLength(1), bulletFmt);
+        }
     }
 
     // Bold (**text** or __text__)
@@ -67,14 +104,38 @@ void MarkdownHighlighter::highlightBlock(const QString &text) {
     }
 
     // Italic (*text* or _text_)
-    static const QRegularExpression italicRe(R"((?<!\*)\*(?!\*)(\S(?:.*?\S)?)\*(?!\*))");
+    static const QRegularExpression italicRe(R"((?<!\*)\*(?!\*)(\S(?:.*?\S)?)\*(?!\*)|(?<!\w)_(?!_)(\S(?:.*?\S)?)_(?!\w))");
     for (auto it = italicRe.globalMatch(text); it.hasNext();) {
         const auto m = it.next();
+        const int group = m.capturedLength(1) > 0 ? 1 : 2;
         QTextCharFormat italicFmt;
         italicFmt.setFontItalic(true);
-        setFormat(m.capturedStart(1), m.capturedLength(1), italicFmt);
+        setFormat(m.capturedStart(group), m.capturedLength(group), italicFmt);
         setFormat(m.capturedStart(0), 1, markerFmt);
         setFormat(m.capturedEnd(0) - 1, 1, markerFmt);
+    }
+
+    // Strikethrough (~~text~~)
+    static const QRegularExpression strikeRe(R"((~~)(?=\S)(.+?)(?<=\S)\1)");
+    for (auto it = strikeRe.globalMatch(text); it.hasNext();) {
+        const auto m = it.next();
+        QTextCharFormat strikeFmt;
+        strikeFmt.setForeground(muted);
+        strikeFmt.setFontStrikeOut(true);
+        setFormat(m.capturedStart(2), m.capturedLength(2), strikeFmt);
+        setFormat(m.capturedStart(1), 2, markerFmt);
+        setFormat(m.capturedEnd(2), 2, markerFmt);
+    }
+
+    // Links ([label](url))
+    static const QRegularExpression linkRe(R"(\[([^\]]+)\]\(([^)]+)\))");
+    for (auto it = linkRe.globalMatch(text); it.hasNext();) {
+        const auto m = it.next();
+        QTextCharFormat labelFmt;
+        labelFmt.setForeground(accent);
+        labelFmt.setFontUnderline(true);
+        setFormat(m.capturedStart(0), m.capturedLength(0), markerFmt);
+        setFormat(m.capturedStart(1), m.capturedLength(1), labelFmt);
     }
 
     // Inline code (`code`)
@@ -83,6 +144,9 @@ void MarkdownHighlighter::highlightBlock(const QString &text) {
         const auto m = it.next();
         QTextCharFormat codeFmt;
         codeFmt.setForeground(codeColor);
+        QColor chipBg = fg;
+        chipBg.setAlphaF(0.08);
+        codeFmt.setBackground(chipBg);
         setFormat(m.capturedStart(1), m.capturedLength(1), codeFmt);
         setFormat(m.capturedStart(0), 1, markerFmt);
         setFormat(m.capturedEnd(0) - 1, 1, markerFmt);
