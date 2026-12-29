@@ -64,7 +64,7 @@ Item {
             color: root.surfaceAlt
             border.width: root.onePx
             border.pixelAligned: false
-            border.color: passphraseField.activeFocus ? root.mutedText : root.borderSubtle
+            border.color: passphraseField.activeFocus ? theme.accent : root.borderSubtle
             radius: Math.min(4, theme.radius)
             Behavior on border.color { ColorAnimation { duration: 100 } }
 

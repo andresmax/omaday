@@ -255,7 +255,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 1
-        color: passInput.activeFocus ? root.muted : root.hairline
+        color: passInput.activeFocus ? Commons.Color.accent : root.hairline
       }
     }
 

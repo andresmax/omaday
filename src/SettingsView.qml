@@ -154,7 +154,7 @@ Item {
         color: theme.background
         border.width: root.onePx
         border.pixelAligned: false
-        border.color: fieldInput.activeFocus ? root.mutedText : root.borderSubtle
+        border.color: fieldInput.activeFocus ? theme.accent : root.borderSubtle
         radius: Math.min(4, theme.radius)
         Behavior on border.color { ColorAnimation { duration: 100 } }
 
