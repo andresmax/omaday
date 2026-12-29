@@ -857,6 +857,60 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
+
+    void lockedWindowFocusesPassphraseFieldOnLaunch() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        MemoryKeyring keyring;
+
+        // Seed an encrypted vault first.
+        {
+            Backend setup(dir.path() + "/vault", dir.path() + "/config.json", &keyring, &theme);
+            setup.vault()->setKdfParams(Crypto::KdfParams::fastForTests());
+            setup.newEntry();
+            setup.updateCurrentBody("# Secret\n\nLocked on disk.");
+            setup.flushPendingSave();
+            QVERIFY(setup.enableEncryption("unlock-me"));
+        }
+
+        // Open a fresh window on the encrypted vault: passphrase field must be focused immediately.
+        Backend backend(dir.path() + "/vault", dir.path() + "/config.json", &keyring, &theme);
+        QVERIFY(backend.locked());
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        auto *passField = item(window->contentItem(), "unlockPassphraseField");
+        QVERIFY(passField);
+        QTRY_VERIFY(passField->hasActiveFocus());
+
+        // Typing directly without clicking unlocks the vault and lands on Home.
+        for (const char ch : QByteArray("unlock-me"))
+            QTest::keyClick(window, ch);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!backend.locked());
+        QVERIFY(backend.homeOpen());
+        QCOMPARE(backend.totalEntryCount(), 1);
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
 };
 
 QTEST_MAIN(OmadayTests)

@@ -13,10 +13,25 @@ Item {
 
     readonly property real onePx: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
 
+    function focusPassphrase() {
+        if (backend.locked)
+            Qt.callLater(function() { passphraseField.forceActiveFocus() })
+    }
+
+    Component.onCompleted: focusPassphrase()
+
     onVisibleChanged: {
         if (visible) {
             passphraseField.text = ""
-            passphraseField.forceActiveFocus()
+            focusPassphrase()
+        }
+    }
+
+    Connections {
+        target: root.Window.window
+        function onActiveChanged() {
+            if (root.Window.window && root.Window.window.active && backend.locked)
+                root.focusPassphrase()
         }
     }
 
@@ -56,6 +71,7 @@ Item {
             TextInput {
                 id: passphraseField
                 objectName: "unlockPassphraseField"
+                focus: true
                 anchors.fill: parent
                 anchors.leftMargin: 10
                 anchors.rightMargin: 10

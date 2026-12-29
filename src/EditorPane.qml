@@ -36,7 +36,8 @@ Item {
     Component.onCompleted: {
         backend.attachHighlighter(editor.textDocument)
         loadCurrentEntryIntoEditor()
-        editor.forceActiveFocus()
+        if (!backend.locked && !backend.homeOpen)
+            editor.forceActiveFocus()
     }
 
     ColumnLayout {
