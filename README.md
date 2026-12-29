@@ -4,42 +4,39 @@ A fast, native, open-source journal for [Omarchy](https://omarchy.org) — inspi
 
 ![Omaday](docs/screenshot.png)
 
-## Features
+## Highlights
 
-- **Native & instant**: Built with C++17 and Qt Quick (Qt 6), matching Omarchy's native app stack. Follows your Omarchy theme (light and dark), Hyprland corner rounding, and language live.
-- **Calm writing canvas**: Omawrite-style centered Markdown editor with subtle live syntax highlighting and a collapsible sidebar (`Ctrl+\`) for focus mode.
-- **Simple metadata**: Each entry stores an editable date and `#tags`, saved atomically as one Markdown file per entry.
-- **Password-encrypted vault**: Optional client-side encryption using `libsodium` (Argon2id key derivation + XChaCha20-Poly1305 AEAD). Filenames are UUIDs so dates, titles, and tags never leak. Opening Omaday always prompts for your passphrase when encryption is enabled.
-- **Zero-config sync**: Point your vault at any synced folder (Dropbox, Syncthing, Nextcloud) or click once in Settings → Sync to sync with a private GitHub repository (`omaday-vault`) via `gh` CLI (or any Git remote URL).
-- **Day One import**: Import Day One `.json` or `.zip` exports in Settings → Import with automatic deduplication.
-- **Omarchy top-bar plugin (`max.omaday`)**: Shows a subtle journal icon + written-today indicator on your bar. Left-click opens a minimal quick-entry panel; right-click launches the full app.
-- **Headless CLI**: Scriptable commands (`status`, `quick`, `list`, `unlock`, `lock`, `sync`) with `--json` output.
+- **Native & instant** — Built in C++17 and Qt Quick (Qt 6) to match Omarchy's native app stack. Opens in under a fifth of a second and follows your Omarchy theme (light and dark), live font scale, Hyprland corner rounding, and language automatically.
+- **Calm, distraction-free writing** — Centered Markdown canvas with live formatting, subtle bottom-bar metadata (date picker, `#tags`, word count), and an animated collapsible sidebar (`Ctrl+\`) for focus mode.
+- **Plain files, zero lock-in** — Every entry is stored atomically as a single Markdown file with YAML frontmatter in `~/.local/share/omaday/vault/`.
+- **Optional password encryption** — Client-side vault encryption using `libsodium` (`Argon2id` + `XChaCha20-Poly1305`). Filenames are UUIDs so titles, dates, and tags never leak, and opening Omaday always prompts for your passphrase when encryption is enabled.
+- **Simple sync** — Point your vault at any synced folder (Dropbox, Syncthing, Nextcloud) or connect a private GitHub repository (`omaday-vault`) in one click via `gh` CLI (or any Git remote).
+- **Day One migration** — Import Day One `.json` or `.zip` exports right from Settings → Import (or via the CLI) with automatic deduplication.
+- **Omarchy top-bar plugin (`max.omaday`)** — Adds a subtle journal icon to your bar. Left-click opens a minimal quick-entry popup; right-click opens the full app.
+- **Headless CLI** — Scriptable commands (`status`, `quick`, `list`, `import dayone`, `sync`, `unlock`, `lock`) with `--json` output.
 
-## Keyboard Shortcuts
+## Install
 
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+N` | New entry |
-| `Ctrl+\` | Toggle sidebar (focus mode) |
-| `Alt+Up` / `Alt+Down` | Previous / next entry |
-| `Ctrl+Shift+S` | Sync now |
-| `Ctrl+Shift+D` | Delete entry |
-| `Ctrl+L` | Lock vault |
-| `Ctrl+,` | Open settings |
-| `F1` / `Ctrl+?` | Show or hide shortcuts |
-| `Ctrl+Q` / `Ctrl+W` | Quit |
-
-## Build & Install
-
-Dependencies on Arch / Omarchy: `base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland libsodium libsecret`.
+### Dependencies (Arch / Omarchy)
 
 ```bash
+sudo pacman -S --needed base-devel cmake git libarchive libsodium libsecret \
+  qt6-base qt6-declarative qt6-svg qt6-wayland
+```
+
+### Build & Install the App
+
+```bash
+git clone https://github.com/andresmax/omaday.git
+cd omaday
 ./bin/build
 ./bin/test
 cmake --install build --prefix ~/.local
 ```
 
-### Top-Bar Plugin (`max.omaday`)
+Omaday is now available as `omaday` and in your Omarchy app launcher (`Super + Space`).
+
+### Install the Top-Bar Plugin (`max.omaday`)
 
 ```bash
 rm -rf ~/.config/omarchy/plugins/max.omaday
@@ -48,18 +45,65 @@ omarchy plugin validate ~/.config/omarchy/plugins/max.omaday
 omarchy bar put max.omaday --section right
 ```
 
-## Sync Setup
+## Encryption
 
-Open **Settings** (`Ctrl+,`) → **Sync** and choose whichever fits your setup:
+Open **Settings** (`Ctrl+,`) → **Vault & encryption** to set a passphrase:
 
-1. **Synced folder** (Dropbox, Syncthing, Nextcloud): click **Choose folder…** and pick a folder inside your synced directory. Existing entries are copied automatically.
-2. **GitHub private repo**: click **Connect** (uses `gh` CLI to create or reuse a private `omaday-vault` repository) or paste any Git remote URL. Optionally enable **Auto-sync on save**.
+- Entries are encrypted on disk with **Argon2id** key derivation and **XChaCha20-Poly1305** authenticated encryption (`libsodium`).
+- Each entry is stored as `entries/<uuid>.enc` so filenames reveal no dates, titles, or tags.
+- Opening Omaday always prompts for your passphrase when encryption is enabled.
+- You can change your passphrase or disable encryption at any time from Settings.
 
-> If you enable vault encryption first, only AEAD-encrypted blobs and a password-wrapped key file are stored in the folder or pushed to GitHub.
+## Sync
+
+Open **Settings** (`Ctrl+,`) → **Sync** and choose the workflow you already use:
+
+1. **Synced folder** — Click **Choose folder…** and select a directory inside Dropbox, Syncthing, or Nextcloud. Existing entries are copied over automatically, and because each entry is a single file, your sync client handles the rest.
+2. **GitHub private repo** — Click **Connect** to create or reuse a private `omaday-vault` repository using the GitHub CLI (`gh`), or paste any Git remote URL. Optionally enable **Auto-sync on save**.
+
+> Enable vault encryption before syncing if you only want encrypted ciphertext stored in your synced folder or pushed to GitHub.
+
+## Migrating from Day One
+
+Export your journal from Day One as **JSON** (either the `.zip` archive or the extracted `.json` file), then:
+
+- In Omaday, open **Settings** (`Ctrl+,`) → **Import** → **Choose file…**, or
+- Run from the terminal:
+
+```bash
+omaday import dayone ~/Downloads/DayOneExport.zip
+```
+
+Entries, creation dates, and tags are preserved, Day One Markdown escapes and moment stubs are cleaned up, and re-running an import skips entries already in your vault.
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+N` | New entry |
+| `Ctrl+\` | Toggle sidebar (focus mode) |
+| `Alt+Up` / `Alt+Down` | Previous or next entry |
+| `Ctrl+Shift+S` | Sync now (or open Sync settings) |
+| `Ctrl+Shift+D` | Delete entry |
+| `Ctrl+L` | Lock vault |
+| `Ctrl+,` | Open settings |
+| `F1` / `Ctrl+?` | Show or hide shortcuts |
+| `Ctrl+Q` / `Ctrl+W` | Quit |
+
+## Headless CLI
+
+```bash
+omaday status --json
+omaday quick --text "Evening walk by the river" --tags "walk,daily"
+omaday list --tag daily --json
+omaday import dayone ~/Downloads/DayOneExport.zip --json
+omaday sync --json
+omaday lock
+```
 
 ## Vault Layout
 
-Entries live in `~/.local/share/omaday/vault/` (configurable in Settings → Sync or via `--vault PATH`):
+Default location: `~/.local/share/omaday/vault/` (configurable in Settings → Sync or with `--vault PATH`):
 
 ```text
 vault/
@@ -67,16 +111,6 @@ vault/
 └── entries/
     ├── <uuid>.md       # unencrypted Markdown with YAML frontmatter
     └── <uuid>.enc      # encrypted AEAD payload (when encryption is enabled)
-```
-
-## Headless CLI
-
-```bash
-omaday status --json
-omaday quick --text "Evening walk by the river" --tags "walk,daily" --location "Home"
-omaday list --tag daily --json
-omaday sync --json
-omaday lock
 ```
 
 ## License
