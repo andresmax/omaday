@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+
+# Resolve through symlinks so ~/.local/bin/omaday-update finds the repo root.
+script="$(readlink -f "$0")"
+root="$(cd "$(dirname "$script")/.." && pwd)"
+prefix="${PREFIX:-$HOME/.local}"
+
+git -C "$root" pull --ff-only
+"$root/bin/test"
+cmake --install "$root/build" --prefix "$prefix"
+
+plugin_dir="$HOME/.config/omarchy/plugins/max.omaday"
+if [[ -d "$plugin_dir" ]]; then
+  rm -rf "$plugin_dir"
+  cp -r "$root/plugin" "$plugin_dir"
+  if command -v omarchy >/dev/null 2>&1; then
+    omarchy plugin validate "$plugin_dir"
+  fi
+  if command -v omarchy-shell >/dev/null 2>&1; then
+    omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
+  fi
+fi
+
+echo "Omaday updated ($(git -C "$root" rev-parse --short HEAD))."

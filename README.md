@@ -36,6 +36,12 @@ cmake --install build --prefix ~/.local
 
 Omaday is now available as `omaday` and in your Omarchy app launcher (`Super + Space`).
 
+To update from source later (app + installed bar plugin):
+
+```bash
+./bin/update
+```
+
 ### Install the Top-Bar Plugin (`max.omaday`)
 
 ```bash
