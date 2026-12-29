@@ -20,8 +20,9 @@ Popup {
 
     background: Rectangle {
         color: theme.background
-        border.color: popup.borderSubtle
-        radius: Math.min(6, theme.radius)
+        border.color: theme.foreground
+        border.width: 1
+        radius: Math.min(6, Math.max(4, theme.radius))
     }
 
     ColumnLayout {
@@ -32,7 +33,7 @@ Popup {
         Label {
             text: qsTr("Keyboard shortcuts")
             font.family: theme.monoFont
-            font.pixelSize: 13
+            font.pixelSize: theme.textSize
             font.weight: Font.Medium
             Layout.bottomMargin: 6
         }
@@ -59,14 +60,14 @@ Popup {
                     text: modelData.keys
                     color: theme.accent
                     font.family: theme.monoFont
-                    font.pixelSize: 12
+                    font.pixelSize: theme.textSize
                 }
 
                 Label {
                     text: modelData.action
                     color: popup.mutedText
                     font.family: theme.monoFont
-                    font.pixelSize: 12
+                    font.pixelSize: theme.textSize
                 }
             }
         }

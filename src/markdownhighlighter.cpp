@@ -22,17 +22,12 @@ void MarkdownHighlighter::highlightBlock(const QString &text) {
     QTextCharFormat markerFmt;
     markerFmt.setForeground(muted);
 
-    // Headings (# .. ######)
+    // Headings (# .. ######) — calm bold styling like max.notes without jarring jumps.
     static const QRegularExpression headingRe(R"(^(#{1,6})\s+(.+)$)");
     if (const auto m = headingRe.match(text); m.hasMatch()) {
-        const int level = m.captured(1).size();
         QTextCharFormat headingFmt;
         headingFmt.setFontWeight(QFont::DemiBold);
         headingFmt.setForeground(fg);
-        if (level == 1)
-            headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 2);
-        else if (level == 2)
-            headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 1);
         setFormat(0, text.size(), headingFmt);
         setFormat(0, m.captured(1).size(), markerFmt);
         return;

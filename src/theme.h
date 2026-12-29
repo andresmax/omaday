@@ -21,6 +21,10 @@ class Theme : public QObject {
     Q_PROPERTY(bool light READ light NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
     Q_PROPERTY(QString monoFont READ monoFont CONSTANT)
+    Q_PROPERTY(int textSize READ textSize NOTIFY changed)
+    Q_PROPERTY(int captionSize READ captionSize NOTIFY changed)
+    Q_PROPERTY(int titleSize READ titleSize NOTIFY changed)
+    Q_PROPERTY(int headingSize READ headingSize NOTIFY changed)
 
 public:
     // Tests pass a temp directory, a fake hyprctl, and their own event socket.
@@ -36,6 +40,10 @@ public:
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
     QString monoFont() const;
+    int textSize() const { return m_textSize; }
+    int captionSize() const;
+    int titleSize() const;
+    int headingSize() const;
 
     struct Palette {
         QHash<QString, QColor> colors;
@@ -52,8 +60,10 @@ private:
     void refreshRounding();
 
     QString m_directory;
+    QString m_shellConfigPath;
     QHash<QString, QColor> m_colors;
     bool m_light = false;
+    int m_textSize = 12;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
     QString m_hyprctl;

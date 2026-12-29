@@ -3,7 +3,9 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-// Quiet, borderless typographic sidebar matching Omawrite's minimalism.
+// Sidebar styled to match max.notes: live Omarchy font scale, subtle + New entry
+// control, crisp typographic list with accent selection marker, and tooltip-bordered
+// right-click context menu.
 Item {
     id: root
 
@@ -14,13 +16,17 @@ Item {
 
     signal settingsRequested(int section)
 
+    readonly property color rowIdleText: theme.light
+        ? Qt.lighter(theme.foreground, 1.18)
+        : Qt.darker(theme.foreground, 1.15)
+
     property string menuEntryId: ""
 
     function openEntryMenu(entryId, anchorItem, mx, my) {
         menuEntryId = entryId
         const pt = anchorItem.mapToItem(root, mx, my)
-        entryMenu.x = Math.max(4, Math.min(pt.x, root.width - entryMenu.width - 4))
-        entryMenu.y = Math.max(4, Math.min(pt.y, root.height - entryMenu.height - 4))
+        entryMenu.x = Math.max(6, Math.min(pt.x, root.width - entryMenu.width - 6))
+        entryMenu.y = Math.max(6, Math.min(pt.y, root.height - entryMenu.height - 6))
         entryMenu.open()
     }
 
@@ -33,14 +39,72 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // Borderless search line + quiet "+" new entry action.
+        // Subtle "+ New entry" bar matching max.notes' "+ New note".
+        Rectangle {
+            objectName: "newEntryButton"
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            Layout.topMargin: 14
+            Layout.bottomMargin: 8
+            Layout.preferredHeight: newEntryLabel.implicitHeight + 14
+            radius: Math.min(6, theme.radius)
+            color: newEntryHover.hovered
+                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.12)
+                : Qt.rgba(root.mutedText.r, root.mutedText.g, root.mutedText.b, 0.14)
+            border.width: newEntryHover.hovered ? 1 : 0
+            border.color: theme.accent
+
+            HoverHandler { id: newEntryHover }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 8
+
+                ToolButton {
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                    padding: 0
+                    topInset: 0
+                    bottomInset: 0
+                    leftInset: 0
+                    rightInset: 0
+                    enabled: false
+                    display: AbstractButton.IconOnly
+                    background: null
+                    icon.source: "qrc:/icons/plus.svg"
+                    icon.width: 13
+                    icon.height: 13
+                    icon.color: newEntryHover.hovered ? theme.accent : root.mutedText
+                }
+
+                Label {
+                    id: newEntryLabel
+                    Layout.fillWidth: true
+                    text: qsTr("New entry")
+                    font.family: theme.monoFont
+                    font.pixelSize: theme.textSize
+                    color: theme.foreground
+                    elide: Text.ElideRight
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: backend.newEntry()
+            }
+        }
+
+        // Borderless search line.
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 18
+            Layout.leftMargin: 14
             Layout.rightMargin: 14
-            Layout.topMargin: 18
-            Layout.bottomMargin: 10
-            spacing: 8
+            Layout.bottomMargin: 8
+            spacing: 6
 
             TextInput {
                 id: searchInput
@@ -50,7 +114,7 @@ Item {
                 selectionColor: theme.colors.selection
                 selectedTextColor: theme.foreground
                 font.family: theme.monoFont
-                font.pixelSize: 12
+                font.pixelSize: theme.textSize
                 clip: true
                 text: backend.searchQuery
                 onTextChanged: backend.searchQuery = text
@@ -61,7 +125,7 @@ Item {
                     text: qsTr("Search…")
                     color: root.faintText
                     font.family: theme.monoFont
-                    font.pixelSize: 12
+                    font.pixelSize: theme.textSize
                     visible: searchInput.text.length === 0
                 }
             }
@@ -71,7 +135,7 @@ Item {
                 text: "×"
                 color: clearHover.hovered ? theme.foreground : root.mutedText
                 font.family: theme.monoFont
-                font.pixelSize: 13
+                font.pixelSize: theme.textSize + 1
                 padding: 2
                 HoverHandler { id: clearHover }
                 MouseArea {
@@ -80,32 +144,16 @@ Item {
                     onClicked: backend.searchQuery = ""
                 }
             }
-
-            Label {
-                objectName: "newEntryButton"
-                text: "+"
-                color: newHover.hovered ? theme.foreground : root.mutedText
-                font.family: theme.monoFont
-                font.pixelSize: 16
-                leftPadding: 4
-                rightPadding: 4
-                HoverHandler { id: newHover }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.newEntry()
-                }
-            }
         }
 
         // Plain inline tag filters (only visible when tags exist).
         Flickable {
             visible: backend.allTags.length > 0
             Layout.fillWidth: true
-            Layout.leftMargin: 18
-            Layout.rightMargin: 16
-            Layout.bottomMargin: 10
-            Layout.preferredHeight: 20
+            Layout.leftMargin: 14
+            Layout.rightMargin: 14
+            Layout.bottomMargin: 8
+            Layout.preferredHeight: 18
             contentWidth: tagRow.implicitWidth
             contentHeight: height
             clip: true
@@ -122,9 +170,9 @@ Item {
                         readonly property bool selected: backend.activeTag.toLowerCase() === modelData.toLowerCase()
                         text: "#" + modelData
                         font.family: theme.monoFont
-                        font.pixelSize: 11
-                        color: selected ? theme.foreground
-                             : tagHover.hovered ? root.mutedText : root.faintText
+                        font.pixelSize: theme.captionSize
+                        color: selected ? theme.accent
+                             : tagHover.hovered ? theme.foreground : root.faintText
 
                         HoverHandler { id: tagHover }
                         MouseArea {
@@ -137,7 +185,7 @@ Item {
             }
         }
 
-        // Clean typographic entry list grouped by month — no boxes or cards.
+        // Entry list grouped by month — compact rhythm matching max.notes.
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -146,9 +194,9 @@ Item {
                 id: entryList
                 objectName: "entryList"
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
-                anchors.topMargin: 4
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                anchors.topMargin: 2
                 anchors.bottomMargin: 4
                 clip: true
                 spacing: 2
@@ -159,7 +207,7 @@ Item {
                 section.delegate: Item {
                     required property string section
                     width: ListView.view.width
-                    height: 28
+                    height: 24
 
                     Label {
                         anchors.left: parent.left
@@ -169,29 +217,37 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: section.toLowerCase()
                         font.family: theme.monoFont
-                        font.pixelSize: 10
+                        font.pixelSize: theme.captionSize
                         color: root.faintText
                         elide: Text.ElideRight
                     }
                 }
 
-                delegate: Item {
+                delegate: Rectangle {
                     id: rowItem
                     required property var modelData
                     readonly property bool isCurrent: modelData.id === backend.selectedEntryId
 
                     width: ListView.view.width
-                    height: rowCol.implicitHeight + 14
+                    height: rowCol.implicitHeight + 12
+                    radius: Math.min(6, theme.radius)
+                    color: rowItem.isCurrent
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.07 : 0.06)
+                        : (rowHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04) : "transparent")
+                    border.width: rowItem.isCurrent ? 1 : 0
+                    border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
 
                     HoverHandler { id: rowHover }
 
-                    // Subtle 2px vertical accent marker for the selected entry.
+                    // Subtle 2px vertical accent bar on the selected entry.
                     Rectangle {
                         visible: rowItem.isCurrent
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 1
                         width: 2
-                        height: rowCol.implicitHeight
+                        height: Math.max(14, rowItem.height - 10)
+                        radius: 1
                         color: theme.accent
                     }
 
@@ -213,7 +269,7 @@ Item {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: 10
-                        anchors.rightMargin: 8
+                        anchors.rightMargin: 10
                         spacing: 2
 
                         RowLayout {
@@ -223,7 +279,7 @@ Item {
                             Label {
                                 text: rowItem.modelData.dayNumber
                                 font.family: theme.monoFont
-                                font.pixelSize: 11
+                                font.pixelSize: theme.captionSize
                                 color: rowItem.isCurrent ? root.mutedText : root.faintText
                             }
 
@@ -231,20 +287,21 @@ Item {
                                 Layout.fillWidth: true
                                 text: rowItem.modelData.title !== "" ? rowItem.modelData.title : qsTr("Untitled")
                                 font.family: theme.monoFont
-                                font.pixelSize: 12
+                                font.pixelSize: theme.textSize
+                                font.weight: rowItem.isCurrent ? Font.Medium : Font.Normal
                                 color: rowItem.isCurrent ? theme.foreground
-                                     : rowHover.hovered ? theme.foreground : root.mutedText
+                                     : rowHover.hovered ? theme.foreground : root.rowIdleText
                                 elide: Text.ElideRight
                             }
                         }
 
                         Label {
                             Layout.fillWidth: true
-                            Layout.leftMargin: 22
+                            Layout.leftMargin: 20
                             visible: rowItem.modelData.preview !== ""
                             text: rowItem.modelData.preview
                             font.family: theme.monoFont
-                            font.pixelSize: 10
+                            font.pixelSize: theme.captionSize
                             color: root.faintText
                             elide: Text.ElideRight
                         }
@@ -259,7 +316,7 @@ Item {
                 text: qsTr("No matches")
                 color: root.faintText
                 font.family: theme.monoFont
-                font.pixelSize: 11
+                font.pixelSize: theme.captionSize
             }
         }
 
@@ -268,8 +325,8 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: 14
             Layout.rightMargin: 14
-            Layout.bottomMargin: 10
-            Layout.preferredHeight: 24
+            Layout.bottomMargin: 12
+            Layout.preferredHeight: 22
             spacing: 10
 
             ToolButton {
@@ -286,9 +343,9 @@ Item {
                 display: AbstractButton.IconOnly
                 background: null
                 icon.source: "qrc:/icons/settings.svg"
-                icon.width: 15
-                icon.height: 15
-                icon.color: hovered ? theme.foreground : root.faintText
+                icon.width: 14
+                icon.height: 14
+                icon.color: hovered ? theme.foreground : root.mutedText
                 onClicked: root.settingsRequested(0)
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -316,13 +373,12 @@ Item {
                     : !backend.syncConfigured ? "qrc:/icons/cloud-off.svg"
                     : backend.syncState === "synced" ? "qrc:/icons/cloud-check.svg"
                     : "qrc:/icons/cloud.svg"
-                icon.width: 15
-                icon.height: 15
+                icon.width: 14
+                icon.height: 14
                 icon.color: backend.syncing ? theme.accent
                     : backend.syncState === "error" ? theme.colors.red
                     : hovered ? theme.foreground
-                    : backend.syncState === "synced" ? root.mutedText
-                    : root.faintText
+                    : root.mutedText
                 onClicked: backend.syncConfigured ? backend.syncNow() : root.settingsRequested(1)
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -357,9 +413,9 @@ Item {
                 display: AbstractButton.IconOnly
                 background: null
                 icon.source: "qrc:/icons/lock.svg"
-                icon.width: 15
-                icon.height: 15
-                icon.color: hovered ? theme.foreground : root.faintText
+                icon.width: 14
+                icon.height: 14
+                icon.color: hovered ? theme.foreground : root.mutedText
                 onClicked: backend.lockVault()
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -373,18 +429,19 @@ Item {
         }
     }
 
-    // Right-click context menu on sidebar entries (matching max.notes).
+    // Right-click context menu matching max.notes' tooltip-bordered popup.
     Popup {
         id: entryMenu
         objectName: "entryContextMenu"
-        width: 132
+        width: 152
         focus: true
         padding: 4
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: root.surfaceAlt
-            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.16 : 0.14)
-            radius: Math.min(4, theme.radius)
+            color: theme.background
+            border.color: theme.foreground
+            border.width: 1
+            radius: Math.min(6, Math.max(4, theme.radius))
         }
 
         Column {
@@ -394,23 +451,43 @@ Item {
             Rectangle {
                 width: parent.width
                 height: 28
-                radius: Math.min(3, theme.radius)
+                radius: Math.min(4, theme.radius)
                 color: delMenuHover.hovered
                     ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.16)
                     : "transparent"
 
                 HoverHandler { id: delMenuHover }
 
-                Label {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
+                RowLayout {
+                    anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Delete")
-                    font.family: theme.monoFont
-                    font.pixelSize: 12
-                    color: delMenuHover.hovered ? theme.colors.red : theme.foreground
+                    spacing: 8
+
+                    ToolButton {
+                        Layout.preferredWidth: 14
+                        Layout.preferredHeight: 14
+                        padding: 0
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        enabled: false
+                        display: AbstractButton.IconOnly
+                        background: null
+                        icon.source: "qrc:/icons/trash.svg"
+                        icon.width: 13
+                        icon.height: 13
+                        icon.color: delMenuHover.hovered ? theme.colors.red : root.mutedText
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Delete entry")
+                        font.family: theme.monoFont
+                        font.pixelSize: theme.textSize
+                        color: delMenuHover.hovered ? theme.colors.red : theme.foreground
+                    }
                 }
 
                 MouseArea {

@@ -22,13 +22,14 @@ ApplicationWindow {
     property bool settingsOpen: false
     readonly property color surfaceAlt: theme.light
         ? Qt.darker(theme.background, 1.03)
-        : Qt.lighter(theme.background, 1.14)
+        : Qt.lighter(theme.background, 1.12)
     readonly property color borderSubtle: Qt.rgba(
-        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.06)
-    readonly property color mutedText: Qt.rgba(
-        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.48 : 0.44)
+        theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.12)
+    readonly property color mutedText: theme.light
+        ? Qt.lighter(theme.foreground, 1.55)
+        : Qt.darker(theme.foreground, 1.55)
     readonly property color faintText: Qt.rgba(
-        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.34 : 0.28)
+        theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.42 : 0.40)
 
     onClosing: backend.flushPendingSave()
 

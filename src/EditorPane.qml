@@ -3,8 +3,9 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-// Omawrite-style distraction-free canvas: pure writing space with quiet
-// date (calendar picker), tags, and word count tucked into the bottom corners.
+// Omawrite / max.notes distraction-free canvas: pure monospace writing space
+// following Omarchy's live font base-size, with quiet date (calendar picker),
+// tags, and word count tucked into the bottom corners.
 Item {
     id: root
 
@@ -43,7 +44,7 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // Centered pure writing canvas — nothing above it.
+        // Centered pure writing canvas aligned with the sidebar top baseline.
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -52,7 +53,7 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(parent.width - 64, 680)
+                width: Math.min(parent.width - 44, 680)
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
                 TextArea {
@@ -64,11 +65,11 @@ Item {
                     selectionColor: theme.colors.selection
                     selectedTextColor: theme.foreground
                     font.family: theme.monoFont
-                    font.pixelSize: 15
+                    font.pixelSize: theme.textSize
                     leftPadding: 0
                     rightPadding: 8
-                    topPadding: 52
-                    bottomPadding: 56
+                    topPadding: 20
+                    bottomPadding: 48
                     background: null
 
                     Label {
@@ -77,7 +78,7 @@ Item {
                         anchors.top: parent.top
                         anchors.topMargin: editor.topPadding
                         text: qsTr("# Start writing")
-                        color: root.faintText
+                        color: root.mutedText
                         font: editor.font
                         visible: editor.length === 0
                     }
@@ -90,16 +91,14 @@ Item {
             }
         }
 
-        // Whisper-quiet bottom corner bar:
-        // Left: sidebar toggle · date (click opens calendar) · tags (hover expands × in place)
-        // Right: inline delete confirm (Ctrl+Shift+D) or word count
+        // Whisper-quiet bottom corner bar matching max.notes' footer baseline.
         RowLayout {
             id: footerBar
             Layout.fillWidth: true
             Layout.leftMargin: 16
             Layout.rightMargin: 16
-            Layout.bottomMargin: 10
-            Layout.preferredHeight: 24
+            Layout.bottomMargin: 12
+            Layout.preferredHeight: 22
             spacing: 12
 
             // Minimal Lucide sidebar toggle.
@@ -116,9 +115,9 @@ Item {
                 display: AbstractButton.IconOnly
                 background: null
                 icon.source: "qrc:/icons/panel-left.svg"
-                icon.width: 15
-                icon.height: 15
-                icon.color: hovered ? theme.foreground : root.faintText
+                icon.width: 14
+                icon.height: 14
+                icon.color: hovered ? theme.foreground : root.mutedText
                 onClicked: backend.sidebarVisible = !backend.sidebarVisible
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -137,8 +136,8 @@ Item {
                     return d.toLocaleDateString(Qt.locale(), "MMM d, yyyy")
                 }
                 font.family: theme.monoFont
-                font.pixelSize: 11
-                color: (dateHover.hovered || calendarPopup.opened) ? theme.foreground : root.faintText
+                font.pixelSize: theme.captionSize
+                color: (dateHover.hovered || calendarPopup.opened) ? theme.foreground : root.mutedText
 
                 HoverHandler { id: dateHover }
                 MouseArea {
@@ -190,7 +189,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "#" + tagChip.modelData
                             font.family: theme.monoFont
-                            font.pixelSize: 11
+                            font.pixelSize: theme.captionSize
                             color: tagHover.hovered ? theme.foreground : root.mutedText
                         }
 
@@ -212,7 +211,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "×"
                                 font.family: theme.monoFont
-                                font.pixelSize: 12
+                                font.pixelSize: theme.captionSize + 1
                                 color: removeMouse.containsMouse ? theme.colors.red : root.mutedText
                             }
 
@@ -233,7 +232,7 @@ Item {
                     Layout.preferredWidth: Math.max(46, Math.min(110, contentWidth + 8))
                     color: theme.foreground
                     font.family: theme.monoFont
-                    font.pixelSize: 11
+                    font.pixelSize: theme.captionSize
                     clip: true
                     onTextChanged: {
                         if (text.indexOf(",") !== -1) {
@@ -262,7 +261,7 @@ Item {
                         text: qsTr("#tag")
                         color: root.faintText
                         font.family: theme.monoFont
-                        font.pixelSize: 11
+                        font.pixelSize: theme.captionSize
                         visible: tagInput.text.length === 0
                     }
                 }
@@ -275,7 +274,7 @@ Item {
                 visible: backend.syncError !== "" && !root.confirmingDelete
                 text: backend.syncError
                 font.family: theme.monoFont
-                font.pixelSize: 11
+                font.pixelSize: theme.captionSize
                 color: theme.colors.red
                 elide: Text.ElideRight
                 Layout.maximumWidth: 260
@@ -289,14 +288,14 @@ Item {
                 Label {
                     text: qsTr("delete entry?")
                     font.family: theme.monoFont
-                    font.pixelSize: 11
+                    font.pixelSize: theme.captionSize
                     color: root.mutedText
                 }
 
                 Label {
                     text: qsTr("yes")
                     font.family: theme.monoFont
-                    font.pixelSize: 11
+                    font.pixelSize: theme.captionSize
                     color: confirmYesHover.hovered ? theme.colors.red : theme.foreground
                     HoverHandler { id: confirmYesHover }
                     MouseArea {
@@ -312,7 +311,7 @@ Item {
                 Label {
                     text: qsTr("cancel")
                     font.family: theme.monoFont
-                    font.pixelSize: 11
+                    font.pixelSize: theme.captionSize
                     color: confirmNoHover.hovered ? theme.foreground : root.faintText
                     HoverHandler { id: confirmNoHover }
                     MouseArea {
@@ -323,14 +322,14 @@ Item {
                 }
             }
 
-            // Word count in the bottom-right corner, like Omawrite.
+            // Word count in the bottom-right corner.
             Label {
                 objectName: "wordCountLabel"
                 visible: !root.confirmingDelete
                 text: qsTr("%Ln Words", "", backend.currentWordCount)
                 font.family: theme.monoFont
-                font.pixelSize: 11
-                color: root.faintText
+                font.pixelSize: theme.captionSize
+                color: root.mutedText
             }
         }
     }

@@ -69,9 +69,10 @@ Popup {
     }
 
     background: Rectangle {
-        color: popup.surfaceAlt
-        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.16 : 0.14)
-        radius: Math.min(6, theme.radius)
+        color: theme.background
+        border.color: theme.foreground
+        border.width: 1
+        radius: Math.min(6, Math.max(4, theme.radius))
     }
 
     Column {
@@ -107,7 +108,7 @@ Popup {
                         .toLocaleDateString(Qt.locale(), "MMMM yyyy")
                 }
                 font.family: theme.monoFont
-                font.pixelSize: 12
+                font.pixelSize: theme.textSize
                 color: theme.foreground
             }
 
@@ -150,7 +151,7 @@ Popup {
                             .slice(0, 2)
                     }
                     font.family: theme.monoFont
-                    font.pixelSize: 10
+                    font.pixelSize: theme.captionSize
                     color: popup.faintText
                 }
             }
@@ -183,7 +184,7 @@ Popup {
                         anchors.centerIn: parent
                         text: String(cell.modelData.day)
                         font.family: theme.monoFont
-                        font.pixelSize: 11
+                        font.pixelSize: theme.captionSize
                         font.weight: cell.modelData.isSelected ? Font.DemiBold : Font.Normal
                         color: cell.modelData.isSelected
                             ? theme.accentForeground
@@ -209,7 +210,7 @@ Popup {
             Label {
                 text: qsTr("today")
                 font.family: theme.monoFont
-                font.pixelSize: 11
+                font.pixelSize: theme.captionSize
                 color: todayHover.hovered ? theme.foreground : popup.mutedText
                 HoverHandler { id: todayHover }
                 MouseArea {

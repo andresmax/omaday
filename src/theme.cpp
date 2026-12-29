@@ -46,7 +46,8 @@ double luminance(const QColor &c) {
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
     : QObject(parent),
-      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory),
+      m_shellConfigPath(directory.isEmpty() ? QDir::homePath() + "/.config/omarchy/shell.toml" : QString()) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -191,6 +192,48 @@ QString Theme::monoFont() const {
     return QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
 }
 
+int Theme::captionSize() const {
+    return std::max(9, static_cast<int>(std::lround(m_textSize * 0.85)));
+}
+
+int Theme::titleSize() const {
+    return std::max(12, static_cast<int>(std::lround(m_textSize * 1.18)));
+}
+
+int Theme::headingSize() const {
+    return std::max(14, static_cast<int>(std::lround(m_textSize * 1.36)));
+}
+
+namespace {
+
+int readFontBaseSize(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return 0;
+    bool inFont = false;
+    static const QRegularExpression sectionRe(R"(^\s*\[([^\]]+)\]\s*$)");
+    static const QRegularExpression baseRe(R"(^\s*base-size\s*=\s*(\d+))");
+    while (!file.atEnd()) {
+        const QString line = QString::fromUtf8(file.readLine()).trimmed();
+        if (line.isEmpty() || line.startsWith('#'))
+            continue;
+        if (const auto sm = sectionRe.match(line); sm.hasMatch()) {
+            inFont = (sm.captured(1).trimmed() == "font");
+            continue;
+        }
+        if (inFont) {
+            if (const auto bm = baseRe.match(line); bm.hasMatch()) {
+                const int px = bm.captured(1).toInt();
+                if (px >= 8 && px <= 36)
+                    return px;
+            }
+        }
+    }
+    return 0;
+}
+
+} // namespace
+
 void Theme::reload() {
     const auto paths = m_watcher.files() + m_watcher.directories();
     if (!paths.isEmpty())
@@ -203,7 +246,12 @@ void Theme::reload() {
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
         ancestor = QFileInfo(ancestor).absolutePath();
     QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
-                           m_directory + "/theme", m_directory + "/theme/colors.toml"};
+                           m_directory + "/theme", m_directory + "/theme/colors.toml",
+                           m_directory + "/theme/shell.toml"};
+    if (!m_shellConfigPath.isEmpty()) {
+        candidates.append(QFileInfo(m_shellConfigPath).absolutePath());
+        candidates.append(m_shellConfigPath);
+    }
     candidates.removeDuplicates();
     for (const auto &path : candidates)
         if (QFileInfo::exists(path))
@@ -211,9 +259,19 @@ void Theme::reload() {
 
     const Palette palette = readThemeColors(m_directory + "/theme/colors.toml");
     const bool light = palette.colors.isEmpty() ? false : palette.light;
-    if (palette.colors != m_colors || light != m_light) {
+
+    int nextTextSize = 0;
+    if (!m_shellConfigPath.isEmpty())
+        nextTextSize = readFontBaseSize(m_shellConfigPath);
+    if (nextTextSize <= 0)
+        nextTextSize = readFontBaseSize(m_directory + "/theme/shell.toml");
+    if (nextTextSize <= 0)
+        nextTextSize = 12;
+
+    if (palette.colors != m_colors || light != m_light || nextTextSize != m_textSize) {
         m_colors = palette.colors;
         m_light = light;
+        m_textSize = nextTextSize;
         emit changed();
     }
 }

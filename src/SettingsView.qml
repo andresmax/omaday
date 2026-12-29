@@ -98,7 +98,7 @@ Item {
             anchors.centerIn: parent
             text: qbtn.label
             font.family: theme.monoFont
-            font.pixelSize: 11
+            font.pixelSize: theme.captionSize
             color: qbtn.danger && btnHover.hovered ? theme.colors.red : theme.foreground
         }
 
@@ -130,7 +130,7 @@ Item {
                     Layout.bottomMargin: 20
                     text: qsTr("← back")
                     font.family: theme.monoFont
-                    font.pixelSize: 12
+                    font.pixelSize: theme.textSize
                     color: backHover.hovered ? theme.foreground : root.mutedText
                     HoverHandler { id: backHover }
                     MouseArea {
@@ -171,7 +171,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData
                             font.family: theme.monoFont
-                            font.pixelSize: 12
+                            font.pixelSize: theme.textSize
                             color: selected ? theme.foreground
                                  : navHover.hovered ? theme.foreground : root.mutedText
                             elide: Text.ElideRight
@@ -195,7 +195,7 @@ Item {
                     Layout.bottomMargin: 14
                     text: "omaday 0.1.0"
                     font.family: theme.monoFont
-                    font.pixelSize: 11
+                    font.pixelSize: theme.captionSize
                     color: root.faintText
                 }
             }
@@ -237,7 +237,7 @@ Item {
                         Label {
                             text: qsTr("Vault & encryption")
                             font.family: theme.monoFont
-                            font.pixelSize: 18
+                            font.pixelSize: theme.headingSize
                             font.weight: Font.Medium
                             color: theme.foreground
                         }
@@ -268,14 +268,14 @@ Item {
                                         Label {
                                             text: qsTr("Vault folder")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
                                         Label {
                                             Layout.fillWidth: true
                                             text: backend.vaultPath
                                             font.family: theme.monoFont
-                                            font.pixelSize: 11
+                                            font.pixelSize: theme.captionSize
                                             color: root.faintText
                                             elide: Text.ElideMiddle
                                         }
@@ -284,7 +284,7 @@ Item {
                                     Label {
                                         text: qsTr("%Ln entries", "", backend.totalEntryCount)
                                         font.family: theme.monoFont
-                                        font.pixelSize: 11
+                                        font.pixelSize: theme.captionSize
                                         color: root.mutedText
                                     }
                                 }
@@ -307,7 +307,7 @@ Item {
                                         Label {
                                             text: qsTr("Encryption")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
                                         Label {
@@ -316,7 +316,7 @@ Item {
                                                 ? qsTr("Encrypted with Argon2id + XChaCha20-Poly1305. Session key clears on lock.")
                                                 : qsTr("Unencrypted Markdown files. Add a passphrase to encrypt entries on disk and in R2.")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 11
+                                            font.pixelSize: theme.captionSize
                                             color: root.faintText
                                             wrapMode: Text.Wrap
                                         }
@@ -325,7 +325,7 @@ Item {
                                     Label {
                                         text: backend.encrypted ? qsTr("Enabled") : qsTr("Off")
                                         font.family: theme.monoFont
-                                        font.pixelSize: 11
+                                        font.pixelSize: theme.captionSize
                                         color: backend.encrypted ? theme.colors.green : root.mutedText
                                     }
                                 }
@@ -369,7 +369,7 @@ Item {
                                             Layout.preferredWidth: 160
                                             text: qsTr("New passphrase")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
 
@@ -388,7 +388,7 @@ Item {
                                                 echoMode: TextInput.Password
                                                 color: theme.foreground
                                                 font.family: theme.monoFont
-                                                font.pixelSize: 12
+                                                font.pixelSize: theme.textSize
                                                 clip: true
                                             }
                                         }
@@ -405,7 +405,7 @@ Item {
                                             Layout.preferredWidth: 160
                                             text: qsTr("Confirm passphrase")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
 
@@ -424,7 +424,7 @@ Item {
                                                 echoMode: TextInput.Password
                                                 color: theme.foreground
                                                 font.family: theme.monoFont
-                                                font.pixelSize: 12
+                                                font.pixelSize: theme.textSize
                                                 clip: true
                                             }
                                         }
@@ -471,7 +471,7 @@ Item {
                                             Layout.preferredWidth: 160
                                             text: qsTr("Current passphrase")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
                                         Rectangle {
@@ -489,7 +489,7 @@ Item {
                                                 echoMode: TextInput.Password
                                                 color: theme.foreground
                                                 font.family: theme.monoFont
-                                                font.pixelSize: 12
+                                                font.pixelSize: theme.textSize
                                                 clip: true
                                             }
                                         }
@@ -505,7 +505,7 @@ Item {
                                             Layout.preferredWidth: 160
                                             text: qsTr("New passphrase")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
                                         Rectangle {
@@ -523,7 +523,7 @@ Item {
                                                 echoMode: TextInput.Password
                                                 color: theme.foreground
                                                 font.family: theme.monoFont
-                                                font.pixelSize: 12
+                                                font.pixelSize: theme.textSize
                                                 clip: true
                                             }
                                         }
@@ -539,7 +539,7 @@ Item {
                                             Layout.preferredWidth: 160
                                             text: qsTr("Confirm new passphrase")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
                                         Rectangle {
@@ -557,7 +557,7 @@ Item {
                                                 echoMode: TextInput.Password
                                                 color: theme.foreground
                                                 font.family: theme.monoFont
-                                                font.pixelSize: 12
+                                                font.pixelSize: theme.textSize
                                                 clip: true
                                             }
                                         }
@@ -619,7 +619,7 @@ Item {
                         Label {
                             text: qsTr("Cloudflare R2")
                             font.family: theme.monoFont
-                            font.pixelSize: 18
+                            font.pixelSize: theme.headingSize
                             font.weight: Font.Medium
                             color: theme.foreground
                         }
@@ -628,7 +628,7 @@ Item {
                             Layout.fillWidth: true
                             text: qsTr("Sync entries to your own Cloudflare R2 or S3-compatible bucket. Access keys are stored in your OS keyring.")
                             font.family: theme.monoFont
-                            font.pixelSize: 11
+                            font.pixelSize: theme.captionSize
                             color: root.faintText
                             wrapMode: Text.Wrap
                         }
@@ -655,7 +655,7 @@ Item {
                                         Layout.preferredWidth: 140
                                         text: qsTr("Endpoint URL")
                                         font.family: theme.monoFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
                                     Rectangle {
@@ -672,7 +672,7 @@ Item {
                                             verticalAlignment: Text.AlignVCenter
                                             color: theme.foreground
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             clip: true
                                             Label {
                                                 anchors.fill: parent
@@ -696,7 +696,7 @@ Item {
                                         Layout.preferredWidth: 140
                                         text: qsTr("Bucket")
                                         font.family: theme.monoFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
                                     Rectangle {
@@ -713,7 +713,7 @@ Item {
                                             verticalAlignment: Text.AlignVCenter
                                             color: theme.foreground
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             clip: true
                                         }
                                     }
@@ -729,7 +729,7 @@ Item {
                                         Layout.preferredWidth: 140
                                         text: qsTr("Region & prefix")
                                         font.family: theme.monoFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
                                     Rectangle {
@@ -746,7 +746,7 @@ Item {
                                             verticalAlignment: Text.AlignVCenter
                                             color: theme.foreground
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             clip: true
                                         }
                                     }
@@ -764,7 +764,7 @@ Item {
                                             verticalAlignment: Text.AlignVCenter
                                             color: theme.foreground
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             clip: true
                                         }
                                     }
@@ -780,7 +780,7 @@ Item {
                                         Layout.preferredWidth: 140
                                         text: qsTr("Access Key ID")
                                         font.family: theme.monoFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
                                     Rectangle {
@@ -797,7 +797,7 @@ Item {
                                             verticalAlignment: Text.AlignVCenter
                                             color: theme.foreground
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             clip: true
                                         }
                                     }
@@ -813,7 +813,7 @@ Item {
                                         Layout.preferredWidth: 140
                                         text: qsTr("Secret Access Key")
                                         font.family: theme.monoFont
-                                        font.pixelSize: 12
+                                        font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
                                     Rectangle {
@@ -831,7 +831,7 @@ Item {
                                             echoMode: TextInput.Password
                                             color: theme.foreground
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             clip: true
                                             Label {
                                                 anchors.fill: parent
@@ -881,14 +881,14 @@ Item {
                                         Label {
                                             text: qsTr("Auto-sync on save")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
                                         Label {
                                             Layout.fillWidth: true
                                             text: qsTr("Upload changed entries automatically after you stop typing.")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 11
+                                            font.pixelSize: theme.captionSize
                                             color: root.faintText
                                             wrapMode: Text.Wrap
                                         }
@@ -911,14 +911,14 @@ Item {
                                         Label {
                                             text: qsTr("Path-style URLs")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 12
+                                            font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
                                         Label {
                                             Layout.fillWidth: true
                                             text: qsTr("Recommended for Cloudflare R2 and MinIO endpoints.")
                                             font.family: theme.monoFont
-                                            font.pixelSize: 11
+                                            font.pixelSize: theme.captionSize
                                             color: root.faintText
                                             wrapMode: Text.Wrap
                                         }
@@ -983,7 +983,7 @@ Item {
                             Layout.fillWidth: true
                             text: backend.syncError
                             font.family: theme.monoFont
-                            font.pixelSize: 11
+                            font.pixelSize: theme.captionSize
                             color: theme.colors.red
                             wrapMode: Text.Wrap
                         }
@@ -1000,7 +1000,7 @@ Item {
                         Label {
                             text: qsTr("Keyboard shortcuts")
                             font.family: theme.monoFont
-                            font.pixelSize: 18
+                            font.pixelSize: theme.headingSize
                             font.weight: Font.Medium
                             color: theme.foreground
                         }
@@ -1056,14 +1056,14 @@ Item {
                                                 Layout.fillWidth: true
                                                 text: modelData.action
                                                 font.family: theme.monoFont
-                                                font.pixelSize: 12
+                                                font.pixelSize: theme.textSize
                                                 color: theme.foreground
                                             }
 
                                             Label {
                                                 text: modelData.keys
                                                 font.family: theme.monoFont
-                                                font.pixelSize: 11
+                                                font.pixelSize: theme.captionSize
                                                 color: root.mutedText
                                             }
                                         }
@@ -1078,7 +1078,7 @@ Item {
                         Layout.fillWidth: true
                         text: root.statusMsg
                         font.family: theme.monoFont
-                        font.pixelSize: 12
+                        font.pixelSize: theme.textSize
                         color: theme.accent
                         wrapMode: Text.Wrap
                     }

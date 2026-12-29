@@ -27,7 +27,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             text: "omaday"
             font.family: theme.monoFont
-            font.pixelSize: 20
+            font.pixelSize: theme.headingSize
             color: theme.foreground
         }
 
@@ -36,7 +36,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             text: qsTr("Enter your passphrase to unlock.")
             font.family: theme.monoFont
-            font.pixelSize: 12
+            font.pixelSize: theme.textSize
             color: root.mutedText
             wrapMode: Text.Wrap
         }
@@ -58,7 +58,7 @@ Item {
                 echoMode: TextInput.Password
                 color: theme.foreground
                 font.family: theme.monoFont
-                font.pixelSize: 13
+                font.pixelSize: theme.textSize
                 clip: true
                 onAccepted: {
                     if (backend.unlockVault(passphraseField.text))
@@ -89,7 +89,7 @@ Item {
                 anchors.centerIn: parent
                 text: qsTr("Unlock")
                 font.family: theme.monoFont
-                font.pixelSize: 12
+                font.pixelSize: theme.textSize
                 color: theme.foreground
             }
             MouseArea {
