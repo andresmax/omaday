@@ -42,6 +42,7 @@ Omaday is now available as `omaday` and in your Omarchy app launcher (`Super + S
 rm -rf ~/.config/omarchy/plugins/max.omaday
 cp -r plugin ~/.config/omarchy/plugins/max.omaday
 omarchy plugin validate ~/.config/omarchy/plugins/max.omaday
+omarchy plugin enable max.omaday
 omarchy bar put max.omaday --section right
 ```
 
