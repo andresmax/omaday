@@ -56,8 +56,7 @@ Item {
                 anchors.rightMargin: 10
                 verticalAlignment: Text.AlignVCenter
                 echoMode: TextInput.Password
-                passwordCharacter: "•"
-                font.letterSpacing: text.length > 0 ? 3 : 0
+                font.letterSpacing: text.length > 0 ? 2 : 0
                 color: theme.foreground
                 font.family: theme.monoFont
                 font.pixelSize: theme.textSize

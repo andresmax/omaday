@@ -298,8 +298,7 @@ Item {
         anchors.fill: parent
         verticalAlignment: Text.AlignVCenter
         echoMode: TextInput.Password
-        passwordCharacter: "•"
-        font.letterSpacing: text.length > 0 ? 3 : 0
+        font.letterSpacing: text.length > 0 ? 2 : 0
         color: root.fg
         font.family: Style.font.family
         font.pixelSize: Style.font.body
