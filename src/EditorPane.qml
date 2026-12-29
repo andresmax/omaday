@@ -100,54 +100,43 @@ Item {
             Layout.preferredHeight: 24
             spacing: 10
 
-            // Minimal Lucide sidebar toggle with hover pill.
-            ToolButton {
-                id: toggleSidebarBtn
+            // Minimal Lucide sidebar toggle using standardized IconButton.
+            IconButton {
                 objectName: "toggleSidebarButton"
-                Layout.preferredWidth: 24
-                Layout.preferredHeight: 24
-                padding: 0
-                topInset: 0
-                bottomInset: 0
-                leftInset: 0
-                rightInset: 0
-                focusPolicy: Qt.NoFocus
-                display: AbstractButton.IconOnly
-                background: Rectangle {
-                    radius: Math.min(4, Math.max(3, theme.radius))
-                    color: toggleSidebarBtn.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                        : "transparent"
-                    Behavior on color { ColorAnimation { duration: 100 } }
-                }
-                icon.source: "qrc:/icons/panel-left.svg"
-                icon.width: 14
-                icon.height: 14
-                icon.color: hovered ? theme.foreground : root.mutedText
+                iconSource: "qrc:/icons/panel-left.svg"
+                idleColor: root.mutedText
+                hoverColor: theme.foreground
+                tip: qsTr("Toggle sidebar")
                 onClicked: backend.sidebarVisible = !backend.sidebarVisible
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                ToolTip.visible: hovered
-                ToolTip.delay: 500
-                ToolTip.text: qsTr("Toggle sidebar")
             }
 
-            // Date only — clicking opens the calendar popover right above it.
-            Label {
-                id: dateLabel
-                objectName: "dateLabel"
+            // Date only — subtle hover pill, clicking opens the calendar popover right above it.
+            Rectangle {
+                id: dateBtn
                 visible: backend.hasSelectedEntry
-                text: {
-                    void translator.language
-                    var d = backend.currentCreated
-                    if (!d || isNaN(d.getTime()))
-                        return ""
-                    return d.toLocaleDateString(Qt.locale(), "MMM d, yyyy")
+                Layout.preferredWidth: dateLabel.implicitWidth + 12
+                Layout.preferredHeight: 24
+                radius: Math.min(4, theme.radius)
+                color: (dateHover.hovered || calendarPopup.opened)
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                    : "transparent"
+                Behavior on color { ColorAnimation { duration: 100 } }
+
+                Label {
+                    id: dateLabel
+                    objectName: "dateLabel"
+                    anchors.centerIn: parent
+                    text: {
+                        void translator.language
+                        const d = backend.currentCreated
+                        if (!d || isNaN(d.getTime()))
+                            return ""
+                        return d.toLocaleDateString(Qt.locale(), "MMM d, yyyy")
+                    }
+                    font.family: theme.monoFont
+                    font.pixelSize: theme.captionSize
+                    color: (dateHover.hovered || calendarPopup.opened) ? theme.foreground : root.mutedText
                 }
-                font.family: theme.monoFont
-                font.pixelSize: theme.captionSize
-                color: (dateHover.hovered || calendarPopup.opened) ? theme.foreground : root.mutedText
 
                 HoverHandler { id: dateHover }
                 MouseArea {

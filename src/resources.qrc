@@ -4,11 +4,14 @@
         <file alias="Sidebar.qml">Sidebar.qml</file>
         <file alias="EditorPane.qml">EditorPane.qml</file>
         <file alias="CalendarPopup.qml">CalendarPopup.qml</file>
+        <file alias="IconButton.qml">IconButton.qml</file>
         <file alias="LockView.qml">LockView.qml</file>
         <file alias="SettingsView.qml">SettingsView.qml</file>
         <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>
         <file alias="omaday.svg">../share/omaday.svg</file>
-        <file alias="icons/settings.svg">icons/settings.svg</file>
+        <file alias="icons/arrow-left.svg">icons/arrow-left.svg</file>
+        <file alias="icons/chevron-left.svg">icons/chevron-left.svg</file>
+        <file alias="icons/chevron-right.svg">icons/chevron-right.svg</file>
         <file alias="icons/cloud.svg">icons/cloud.svg</file>
         <file alias="icons/cloud-off.svg">icons/cloud-off.svg</file>
         <file alias="icons/cloud-sync.svg">icons/cloud-sync.svg</file>
@@ -16,7 +19,9 @@
         <file alias="icons/lock.svg">icons/lock.svg</file>
         <file alias="icons/panel-left.svg">icons/panel-left.svg</file>
         <file alias="icons/plus.svg">icons/plus.svg</file>
+        <file alias="icons/settings.svg">icons/settings.svg</file>
         <file alias="icons/trash.svg">icons/trash.svg</file>
+        <file alias="icons/x.svg">icons/x.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
     </qresource>

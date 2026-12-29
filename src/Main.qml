@@ -93,20 +93,15 @@ ApplicationWindow {
                         text: backend.errorMessage
                         color: theme.colors.red
                         font.family: theme.monoFont
-                        font.pixelSize: 12
+                        font.pixelSize: theme.textSize
                         wrapMode: Text.Wrap
                     }
 
-                    Label {
-                        text: "×"
-                        color: theme.colors.red
-                        font.pixelSize: 15
-                        padding: 4
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: backend.clearError()
-                        }
+                    IconButton {
+                        iconSource: "qrc:/icons/x.svg"
+                        idleColor: theme.colors.red
+                        hoverColor: theme.colors.red
+                        onClicked: backend.clearError()
                     }
                 }
             }
@@ -223,6 +218,15 @@ ApplicationWindow {
         focus: true
         padding: 20
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: deleteConfirmContent.forceActiveFocus()
+
+        function confirmDeletion() {
+            const id = win.pendingDeleteId
+            win.pendingDeleteId = ""
+            deleteConfirmPopup.close()
+            if (id !== "")
+                backend.deleteEntry(id)
+        }
 
         Overlay.modal: Rectangle {
             color: Qt.rgba(0, 0, 0, theme.light ? 0.22 : 0.48)
@@ -233,14 +237,18 @@ ApplicationWindow {
             border.color: win.borderSubtle
             border.width: win.onePx
             border.pixelAligned: false
-            radius: Math.min(6, Math.max(4, theme.radius))
+            radius: Math.min(6, theme.radius)
         }
 
         Column {
+            id: deleteConfirmContent
             width: parent.width
             spacing: 12
+            focus: true
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
+            Keys.onReturnPressed: deleteConfirmPopup.confirmDeletion()
+            Keys.onEnterPressed: deleteConfirmPopup.confirmDeletion()
 
             Label {
                 width: parent.width
@@ -268,14 +276,16 @@ ApplicationWindow {
 
                 Rectangle {
                     implicitWidth: cancelLbl.implicitWidth + 20
-                    implicitHeight: 28
+                    implicitHeight: 30
                     radius: Math.min(4, theme.radius)
                     color: cancelHover.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
-                        : "transparent"
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                        : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
                     border.width: win.onePx
                     border.pixelAligned: false
                     border.color: cancelHover.hovered ? win.mutedText : win.borderSubtle
+                    Behavior on color { ColorAnimation { duration: 100 } }
+                    Behavior on border.color { ColorAnimation { duration: 100 } }
 
                     HoverHandler { id: cancelHover }
                     Label {
@@ -298,7 +308,7 @@ ApplicationWindow {
 
                 Rectangle {
                     implicitWidth: deleteLbl.implicitWidth + 20
-                    implicitHeight: 28
+                    implicitHeight: 30
                     radius: Math.min(4, theme.radius)
                     color: delBtnHover.hovered
                         ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.22)
@@ -306,6 +316,7 @@ ApplicationWindow {
                     border.width: win.onePx
                     border.pixelAligned: false
                     border.color: Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.5)
+                    Behavior on color { ColorAnimation { duration: 100 } }
 
                     HoverHandler { id: delBtnHover }
                     Label {
@@ -319,13 +330,7 @@ ApplicationWindow {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            const id = win.pendingDeleteId
-                            win.pendingDeleteId = ""
-                            deleteConfirmPopup.close()
-                            if (id !== "")
-                                backend.deleteEntry(id)
-                        }
+                        onClicked: deleteConfirmPopup.confirmDeletion()
                     }
                 }
             }

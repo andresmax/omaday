@@ -12,6 +12,7 @@
   "Access Key ID": "Adgangsnøgle-ID",
   "Auto-sync on save": "Autosynk ved gem",
   "BEHAVIOR": "ADFÆRD",
+  "Back": "Tilbage",
   "Bring existing journal entries into your Omaday vault.": "Hent eksisterende dagbogsindlæg ind i din Omaday-boks.",
   "Bucket": "Bucket",
   "Cancel": "Annuller",
@@ -88,6 +89,5 @@
   "Vault encrypted. Your passphrase will be required next time you open Omaday.": "Boks krypteret. Din adgangskode kræves næste gang du åbner Omaday.",
   "Vault folder": "Boksmappe",
   "saved in keyring — enter to replace": "gemt i nøglering — indtast for at erstatte",
-  "today": "i dag",
-  "← back": "← tilbage"
+  "today": "i dag"
 }

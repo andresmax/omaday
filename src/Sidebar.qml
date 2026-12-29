@@ -178,6 +178,7 @@ Item {
                     color: rowItem.isCurrent
                         ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.07)
                         : (rowHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04) : "transparent")
+                    Behavior on color { ColorAnimation { duration: 90 } }
 
                     HoverHandler { id: rowHover }
 
@@ -250,7 +251,7 @@ Item {
             }
         }
 
-        // Bottom-left quiet Lucide icon strip: tight cluster with subtle hover pills.
+        // Bottom-left quiet Lucide icon strip: tight cluster with standardized IconButton.
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 12
@@ -259,71 +260,33 @@ Item {
             Layout.preferredHeight: 24
             spacing: 2
 
-            ToolButton {
-                id: settingsBtn
+            IconButton {
                 objectName: "settingsButton"
-                Layout.preferredWidth: 24
-                Layout.preferredHeight: 24
-                padding: 0
-                topInset: 0
-                bottomInset: 0
-                leftInset: 0
-                rightInset: 0
-                focusPolicy: Qt.NoFocus
-                display: AbstractButton.IconOnly
-                background: Rectangle {
-                    radius: Math.min(4, Math.max(3, theme.radius))
-                    color: settingsBtn.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                        : "transparent"
-                    Behavior on color { ColorAnimation { duration: 100 } }
-                }
-                icon.source: "qrc:/icons/settings.svg"
-                icon.width: 14
-                icon.height: 14
-                icon.color: hovered ? theme.foreground : root.mutedText
+                iconSource: "qrc:/icons/settings.svg"
+                idleColor: root.mutedText
+                hoverColor: theme.foreground
+                tip: qsTr("Settings")
                 onClicked: root.settingsRequested(0)
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                ToolTip.visible: hovered
-                ToolTip.delay: 500
-                ToolTip.text: qsTr("Settings")
             }
 
-            ToolButton {
+            IconButton {
                 id: cloudBtn
                 objectName: "cloudSyncButton"
-                Layout.preferredWidth: 24
-                Layout.preferredHeight: 24
-                padding: 0
-                topInset: 0
-                bottomInset: 0
-                leftInset: 0
-                rightInset: 0
-                focusPolicy: Qt.NoFocus
-                display: AbstractButton.IconOnly
                 enabled: !backend.syncing
-                background: Rectangle {
-                    radius: Math.min(4, Math.max(3, theme.radius))
-                    color: cloudBtn.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                        : "transparent"
-                    Behavior on color { ColorAnimation { duration: 100 } }
-                }
-                icon.source: backend.syncing ? "qrc:/icons/cloud-sync.svg"
+                iconSource: backend.syncing ? "qrc:/icons/cloud-sync.svg"
                     : !backend.syncConfigured ? "qrc:/icons/cloud-off.svg"
                     : backend.syncState === "synced" ? "qrc:/icons/cloud-check.svg"
                     : "qrc:/icons/cloud.svg"
-                icon.width: 14
-                icon.height: 14
-                icon.color: backend.syncing ? theme.accent
+                idleColor: backend.syncing ? theme.accent
                     : backend.syncState === "error" ? theme.colors.red
-                    : hovered ? theme.foreground
                     : root.mutedText
+                hoverColor: backend.syncState === "error" ? theme.colors.red : theme.foreground
+                tip: backend.syncing ? qsTr("Syncing…")
+                    : backend.syncState === "error" ? (backend.syncError !== "" ? backend.syncError : qsTr("Sync error"))
+                    : backend.syncState === "synced" ? qsTr("Synced — click to sync now")
+                    : backend.syncConfigured ? qsTr("Sync now")
+                    : qsTr("Cloud sync not configured")
                 onClicked: backend.syncConfigured ? backend.syncNow() : root.settingsRequested(1)
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
 
                 SequentialAnimation on opacity {
                     running: backend.syncing
@@ -332,53 +295,22 @@ Item {
                     NumberAnimation { from: 0.35; to: 1.0; duration: 650; easing.type: Easing.InOutSine }
                     onRunningChanged: if (!running) cloudBtn.opacity = 1.0
                 }
-
-                ToolTip.visible: hovered
-                ToolTip.delay: 500
-                ToolTip.text: backend.syncing ? qsTr("Syncing…")
-                    : backend.syncState === "error" ? (backend.syncError !== "" ? backend.syncError : qsTr("Sync error"))
-                    : backend.syncState === "synced" ? qsTr("Synced — click to sync now")
-                    : backend.syncConfigured ? qsTr("Sync now")
-                    : qsTr("Cloud sync not configured")
             }
 
-            ToolButton {
-                id: lockBtn
+            IconButton {
                 visible: backend.encrypted
-                Layout.preferredWidth: 24
-                Layout.preferredHeight: 24
-                padding: 0
-                topInset: 0
-                bottomInset: 0
-                leftInset: 0
-                rightInset: 0
-                focusPolicy: Qt.NoFocus
-                display: AbstractButton.IconOnly
-                background: Rectangle {
-                    radius: Math.min(4, Math.max(3, theme.radius))
-                    color: lockBtn.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                        : "transparent"
-                    Behavior on color { ColorAnimation { duration: 100 } }
-                }
-                icon.source: "qrc:/icons/lock.svg"
-                icon.width: 14
-                icon.height: 14
-                icon.color: hovered ? theme.foreground : root.mutedText
+                iconSource: "qrc:/icons/lock.svg"
+                idleColor: root.mutedText
+                hoverColor: theme.foreground
+                tip: qsTr("Lock vault")
                 onClicked: backend.lockVault()
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                ToolTip.visible: hovered
-                ToolTip.delay: 500
-                ToolTip.text: qsTr("Lock vault")
             }
 
             Item { Layout.fillWidth: true }
         }
     }
 
-    // Right-click context menu matching max.notes' tooltip-bordered popup.
+    // Right-click context menu matching Omaday's standardized popup style.
     Popup {
         id: entryMenu
         objectName: "entryContextMenu"
@@ -391,7 +323,7 @@ Item {
             border.color: root.borderSubtle
             border.width: root.onePx
             border.pixelAligned: false
-            radius: Math.min(6, Math.max(4, theme.radius))
+            radius: Math.min(6, theme.radius)
         }
 
         Column {
@@ -405,6 +337,7 @@ Item {
                 color: delMenuHover.hovered
                     ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.16)
                     : "transparent"
+                Behavior on color { ColorAnimation { duration: 90 } }
 
                 HoverHandler { id: delMenuHover }
 

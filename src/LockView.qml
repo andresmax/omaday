@@ -11,6 +11,8 @@ Item {
     required property color mutedText
     required property color faintText
 
+    readonly property real onePx: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+
     onVisibleChanged: {
         if (visible) {
             passphraseField.text = ""
@@ -43,10 +45,13 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 36
-            color: "transparent"
+            Layout.preferredHeight: 34
+            color: root.surfaceAlt
+            border.width: root.onePx
+            border.pixelAligned: false
             border.color: passphraseField.activeFocus ? root.mutedText : root.borderSubtle
-            radius: Math.min(3, theme.radius)
+            radius: Math.min(4, theme.radius)
+            Behavior on border.color { ColorAnimation { duration: 100 } }
 
             TextInput {
                 id: passphraseField
@@ -58,6 +63,8 @@ Item {
                 echoMode: TextInput.Password
                 font.letterSpacing: text.length > 0 ? 2 : 0
                 color: theme.foreground
+                selectionColor: theme.colors.selection
+                selectedTextColor: theme.foreground
                 font.family: theme.monoFont
                 font.pixelSize: theme.textSize
                 clip: true
@@ -80,12 +87,12 @@ Item {
         Rectangle {
             objectName: "unlockButton"
             Layout.fillWidth: true
-            Layout.preferredHeight: 34
-            radius: Math.min(3, theme.radius)
-            color: unlockHover.hovered ? root.surfaceAlt : "transparent"
-            border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
-            border.pixelAligned: false
-            border.color: unlockHover.hovered ? theme.foreground : root.mutedText
+            Layout.preferredHeight: 32
+            radius: Math.min(4, theme.radius)
+            color: unlockHover.hovered
+                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
+                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.06 : 0.05)
+            Behavior on color { ColorAnimation { duration: 100 } }
 
             HoverHandler { id: unlockHover }
             Label {

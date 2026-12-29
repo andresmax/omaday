@@ -73,31 +73,23 @@ Popup {
         border.color: popup.borderSubtle
         border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
         border.pixelAligned: false
-        radius: Math.min(6, Math.max(4, theme.radius))
+        radius: Math.min(6, theme.radius)
     }
 
     Column {
         width: parent.width
         spacing: 8
 
-        // Month navigation header.
+        // Month navigation header with standardized Lucide IconButtons.
         RowLayout {
             width: parent.width
             spacing: 4
 
-            Label {
-                text: "‹"
-                font.family: theme.monoFont
-                font.pixelSize: 15
-                color: prevHover.hovered ? theme.foreground : popup.mutedText
-                leftPadding: 6
-                rightPadding: 6
-                HoverHandler { id: prevHover }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: popup.stepMonth(-1)
-                }
+            IconButton {
+                iconSource: "qrc:/icons/chevron-left.svg"
+                idleColor: popup.mutedText
+                hoverColor: theme.foreground
+                onClicked: popup.stepMonth(-1)
             }
 
             Label {
@@ -113,19 +105,11 @@ Popup {
                 color: theme.foreground
             }
 
-            Label {
-                text: "›"
-                font.family: theme.monoFont
-                font.pixelSize: 15
-                color: nextHover.hovered ? theme.foreground : popup.mutedText
-                leftPadding: 6
-                rightPadding: 6
-                HoverHandler { id: nextHover }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: popup.stepMonth(1)
-                }
+            IconButton {
+                iconSource: "qrc:/icons/chevron-right.svg"
+                idleColor: popup.mutedText
+                hoverColor: theme.foreground
+                onClicked: popup.stepMonth(1)
             }
         }
 
@@ -172,12 +156,14 @@ Popup {
                     required property var modelData
                     width: 30
                     height: 26
-                    radius: Math.min(4, Math.max(2, theme.radius))
+                    radius: Math.min(4, theme.radius)
                     color: modelData.isSelected
                         ? theme.accent
-                        : (cellHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08) : "transparent")
+                        : (cellHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09) : "transparent")
                     border.color: (!modelData.isSelected && modelData.isToday) ? theme.accent : "transparent"
-                    border.width: 1
+                    border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+                    border.pixelAligned: false
+                    Behavior on color { ColorAnimation { duration: 90 } }
 
                     HoverHandler { id: cellHover }
 
@@ -204,21 +190,33 @@ Popup {
             }
         }
 
-        // Quiet "today" shortcut link.
+        // Quiet "today" shortcut link with matching hover pill.
         RowLayout {
             width: parent.width
             Item { Layout.fillWidth: true }
-            Label {
-                text: qsTr("today")
-                font.family: theme.monoFont
-                font.pixelSize: theme.captionSize
-                color: todayHover.hovered ? theme.foreground : popup.mutedText
+            Rectangle {
+                implicitWidth: todayLabel.implicitWidth + 14
+                implicitHeight: 22
+                radius: Math.min(4, theme.radius)
+                color: todayHover.hovered
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                    : "transparent"
+                Behavior on color { ColorAnimation { duration: 100 } }
+
+                Label {
+                    id: todayLabel
+                    anchors.centerIn: parent
+                    text: qsTr("today")
+                    font.family: theme.monoFont
+                    font.pixelSize: theme.captionSize
+                    color: todayHover.hovered ? theme.foreground : popup.mutedText
+                }
                 HoverHandler { id: todayHover }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        var t = new Date()
+                        const t = new Date()
                         popup.datePicked(t.getFullYear(), t.getMonth() + 1, t.getDate())
                         popup.close()
                     }

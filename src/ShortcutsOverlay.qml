@@ -23,7 +23,7 @@ Popup {
         border.color: popup.borderSubtle
         border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
         border.pixelAligned: false
-        radius: Math.min(6, Math.max(4, theme.radius))
+        radius: Math.min(6, theme.radius)
     }
 
     ColumnLayout {

@@ -4,7 +4,7 @@ import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // Full-page Settings with left sidebar and grouped horizontal setting rows,
-// styled in Omaday's calm monospace aesthetic.
+// sharing Omaday's standardized 1px HiDPI borders, Lucide icons, and hover pills.
 Item {
     id: root
 
@@ -14,6 +14,8 @@ Item {
     required property color faintText
 
     signal closeRequested()
+
+    readonly property real onePx: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
 
     property int activeSection: 0
     property string statusMsg: ""
@@ -35,6 +37,54 @@ Item {
         curPass.text = ""
         newPass1.text = ""
         newPass2.text = ""
+    }
+
+    function submitEncrypt() {
+        if (encPass1.text.length < 4) {
+            statusMsg = qsTr("Use at least 4 characters.")
+            return
+        }
+        if (encPass1.text !== encPass2.text) {
+            statusMsg = qsTr("Passphrases do not match.")
+            return
+        }
+        if (backend.enableEncryption(encPass1.text)) {
+            encPass1.text = ""
+            encPass2.text = ""
+            statusMsg = qsTr("Vault encrypted. Your passphrase will be required next time you open Omaday.")
+        }
+    }
+
+    function submitChangePassphrase() {
+        if (newPass1.text.length < 4) {
+            statusMsg = qsTr("Use at least 4 characters.")
+            return
+        }
+        if (newPass1.text !== newPass2.text) {
+            statusMsg = qsTr("Passphrases do not match.")
+            return
+        }
+        if (backend.changePassphrase(curPass.text, newPass1.text)) {
+            curPass.text = ""
+            newPass1.text = ""
+            newPass2.text = ""
+            statusMsg = qsTr("Passphrase updated.")
+        }
+    }
+
+    function submitSaveR2() {
+        backend.saveR2Settings(
+            endpointInput.text,
+            bucketInput.text,
+            regionInput.text,
+            prefixInput.text,
+            pathStyleEnabled,
+            autoSyncEnabled,
+            accessKeyInput.text,
+            secretKeyInput.text
+        )
+        secretKeyInput.text = ""
+        statusMsg = qsTr("Sync settings saved.")
     }
 
     onVisibleChanged: {
@@ -81,17 +131,21 @@ Item {
         signal clicked()
 
         implicitWidth: btnTxt.implicitWidth + 20
-        implicitHeight: 28
+        implicitHeight: 30
         radius: Math.min(4, theme.radius)
         color: btnHover.hovered && enabledState
-            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+            ? (danger
+                ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.18)
+                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09))
             : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
-        border.width: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+        border.width: root.onePx
         border.pixelAligned: false
         border.color: btnHover.hovered && enabledState
             ? (danger ? theme.colors.red : root.mutedText)
             : root.borderSubtle
         opacity: enabledState ? 1.0 : 0.45
+        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on border.color { ColorAnimation { duration: 100 } }
 
         HoverHandler { id: btnHover }
 
@@ -100,7 +154,7 @@ Item {
             anchors.centerIn: parent
             text: qbtn.label
             font.family: theme.monoFont
-            font.pixelSize: theme.captionSize
+            font.pixelSize: theme.textSize
             color: qbtn.danger && btnHover.hovered ? theme.colors.red : theme.foreground
         }
 
@@ -112,11 +166,55 @@ Item {
         }
     }
 
+    component SettingField: Rectangle {
+        id: fieldBox
+        property alias text: fieldInput.text
+        property bool password: false
+        property string placeholder: ""
+        signal accepted()
+        function focusInput() { fieldInput.forceActiveFocus() }
+
+        implicitHeight: 30
+        color: theme.background
+        border.width: root.onePx
+        border.pixelAligned: false
+        border.color: fieldInput.activeFocus ? root.mutedText : root.borderSubtle
+        radius: Math.min(4, theme.radius)
+        Behavior on border.color { ColorAnimation { duration: 100 } }
+
+        TextInput {
+            id: fieldInput
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            verticalAlignment: Text.AlignVCenter
+            echoMode: fieldBox.password ? TextInput.Password : TextInput.Normal
+            font.letterSpacing: (fieldBox.password && text.length > 0) ? 2 : 0
+            color: theme.foreground
+            selectionColor: theme.colors.selection
+            selectedTextColor: theme.foreground
+            font.family: theme.monoFont
+            font.pixelSize: theme.textSize
+            clip: true
+            onAccepted: fieldBox.accepted()
+
+            Label {
+                anchors.fill: parent
+                verticalAlignment: Text.AlignVCenter
+                text: fieldBox.placeholder
+                color: root.faintText
+                font.family: theme.monoFont
+                font.pixelSize: theme.textSize
+                visible: fieldInput.text.length === 0 && fieldBox.placeholder !== ""
+            }
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
-        // Left navigation sidebar.
+        // Left navigation sidebar (matches main Sidebar geometry and rhythm).
         Item {
             Layout.preferredWidth: 236
             Layout.fillHeight: true
@@ -125,16 +223,52 @@ Item {
                 anchors.fill: parent
                 spacing: 0
 
-                Label {
+                // Standardized hover-pill Back button with Lucide arrow-left.
+                Rectangle {
                     objectName: "settingsBackButton"
-                    Layout.leftMargin: 18
-                    Layout.topMargin: 18
-                    Layout.bottomMargin: 20
-                    text: qsTr("← back")
-                    font.family: theme.monoFont
-                    font.pixelSize: theme.textSize
-                    color: backHover.hovered ? theme.foreground : root.mutedText
+                    Layout.leftMargin: 12
+                    Layout.topMargin: 14
+                    Layout.bottomMargin: 18
+                    Layout.preferredWidth: backRow.implicitWidth + 16
+                    Layout.preferredHeight: 28
+                    radius: Math.min(4, theme.radius)
+                    color: backHover.hovered
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                        : "transparent"
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
                     HoverHandler { id: backHover }
+
+                    RowLayout {
+                        id: backRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        ToolButton {
+                            Layout.preferredWidth: 13
+                            Layout.preferredHeight: 13
+                            padding: 0
+                            topInset: 0
+                            bottomInset: 0
+                            leftInset: 0
+                            rightInset: 0
+                            enabled: false
+                            display: AbstractButton.IconOnly
+                            background: null
+                            icon.source: "qrc:/icons/arrow-left.svg"
+                            icon.width: 13
+                            icon.height: 13
+                            icon.color: backHover.hovered ? theme.foreground : root.mutedText
+                        }
+
+                        Label {
+                            text: qsTr("Back")
+                            font.family: theme.monoFont
+                            font.pixelSize: theme.textSize
+                            color: backHover.hovered ? theme.foreground : root.mutedText
+                        }
+                    }
+
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
@@ -155,14 +289,15 @@ Item {
                         readonly property bool selected: root.activeSection === index
 
                         Layout.fillWidth: true
-                        Layout.leftMargin: 10
-                        Layout.rightMargin: 10
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
                         Layout.bottomMargin: 2
                         Layout.preferredHeight: 32
-                        radius: Math.min(4, theme.radius)
+                        radius: Math.min(6, theme.radius)
                         color: selected
-                            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.07 : 0.06)
-                            : (navHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03) : "transparent")
+                            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.07)
+                            : (navHover.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04) : "transparent")
+                        Behavior on color { ColorAnimation { duration: 90 } }
 
                         HoverHandler { id: navHover }
 
@@ -175,6 +310,7 @@ Item {
                             text: modelData
                             font.family: theme.monoFont
                             font.pixelSize: theme.textSize
+                            font.weight: selected ? Font.Medium : Font.Normal
                             color: selected ? theme.foreground
                                  : navHover.hovered ? theme.foreground : root.mutedText
                             elide: Text.ElideRight
@@ -194,7 +330,7 @@ Item {
                 Item { Layout.fillHeight: true }
 
                 Label {
-                    Layout.leftMargin: 18
+                    Layout.leftMargin: 16
                     Layout.bottomMargin: 14
                     text: "omaday 0.1.0"
                     font.family: theme.monoFont
@@ -245,12 +381,13 @@ Item {
                             color: theme.foreground
                         }
 
-                        // Storage card.
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: storageGroup.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
+                            border.width: root.onePx
+                            border.pixelAligned: false
                             border.color: root.borderSubtle
 
                             ColumnLayout {
@@ -259,7 +396,6 @@ Item {
                                 anchors.right: parent.right
                                 spacing: 0
 
-                                // Vault path row.
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Layout.margins: 16
@@ -292,13 +428,8 @@ Item {
                                     }
                                 }
 
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 1
-                                    color: root.borderSubtle
-                                }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.borderSubtle }
 
-                                // Status row.
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Layout.margins: 16
@@ -339,16 +470,17 @@ Item {
                             Layout.topMargin: 4
                             text: qsTr("PASSPHRASE")
                             font.family: theme.monoFont
-                            font.pixelSize: 10
+                            font.pixelSize: theme.captionSize
                             color: root.faintText
                         }
 
-                        // Passphrase actions card.
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: passGroup.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
+                            border.width: root.onePx
+                            border.pixelAligned: false
                             border.color: root.borderSubtle
 
                             ColumnLayout {
@@ -357,7 +489,6 @@ Item {
                                 anchors.right: parent.right
                                 spacing: 0
 
-                                // Unencrypted -> enable form.
                                 ColumnLayout {
                                     visible: !backend.encrypted
                                     Layout.fillWidth: true
@@ -376,25 +507,11 @@ Item {
                                             color: theme.foreground
                                         }
 
-                                        Rectangle {
+                                        SettingField {
+                                            id: encPass1
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 30
-                                            color: theme.background
-                                            border.color: encPass1.activeFocus ? root.mutedText : root.borderSubtle
-                                            radius: Math.min(4, theme.radius)
-                                            TextInput {
-                                                id: encPass1
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 10
-                                                anchors.rightMargin: 10
-                                                verticalAlignment: Text.AlignVCenter
-                                                echoMode: TextInput.Password
-                                                font.letterSpacing: text.length > 0 ? 2 : 0
-                                                color: theme.foreground
-                                                font.family: theme.monoFont
-                                                font.pixelSize: theme.textSize
-                                                clip: true
-                                            }
+                                            password: true
+                                            onAccepted: encPass2.focusInput()
                                         }
                                     }
 
@@ -413,25 +530,11 @@ Item {
                                             color: theme.foreground
                                         }
 
-                                        Rectangle {
+                                        SettingField {
+                                            id: encPass2
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 30
-                                            color: theme.background
-                                            border.color: encPass2.activeFocus ? root.mutedText : root.borderSubtle
-                                            radius: Math.min(4, theme.radius)
-                                            TextInput {
-                                                id: encPass2
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 10
-                                                anchors.rightMargin: 10
-                                                verticalAlignment: Text.AlignVCenter
-                                                echoMode: TextInput.Password
-                                                font.letterSpacing: text.length > 0 ? 2 : 0
-                                                color: theme.foreground
-                                                font.family: theme.monoFont
-                                                font.pixelSize: theme.textSize
-                                                clip: true
-                                            }
+                                            password: true
+                                            onAccepted: root.submitEncrypt()
                                         }
                                     }
 
@@ -443,26 +546,11 @@ Item {
                                         Item { Layout.fillWidth: true }
                                         QuietButton {
                                             label: qsTr("Encrypt vault")
-                                            onClicked: {
-                                                if (encPass1.text.length < 4) {
-                                                    root.statusMsg = qsTr("Use at least 4 characters.")
-                                                    return
-                                                }
-                                                if (encPass1.text !== encPass2.text) {
-                                                    root.statusMsg = qsTr("Passphrases do not match.")
-                                                    return
-                                                }
-                                                if (backend.enableEncryption(encPass1.text)) {
-                                                    encPass1.text = ""
-                                                    encPass2.text = ""
-                                                    root.statusMsg = qsTr("Vault encrypted. Your passphrase will be required next time you open Omaday.")
-                                                }
-                                            }
+                                            onClicked: root.submitEncrypt()
                                         }
                                     }
                                 }
 
-                                // Encrypted -> change / disable form.
                                 ColumnLayout {
                                     visible: backend.encrypted
                                     Layout.fillWidth: true
@@ -479,25 +567,11 @@ Item {
                                             font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
-                                        Rectangle {
+                                        SettingField {
+                                            id: curPass
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 30
-                                            color: theme.background
-                                            border.color: curPass.activeFocus ? root.mutedText : root.borderSubtle
-                                            radius: Math.min(4, theme.radius)
-                                            TextInput {
-                                                id: curPass
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 10
-                                                anchors.rightMargin: 10
-                                                verticalAlignment: Text.AlignVCenter
-                                                echoMode: TextInput.Password
-                                                font.letterSpacing: text.length > 0 ? 2 : 0
-                                                color: theme.foreground
-                                                font.family: theme.monoFont
-                                                font.pixelSize: theme.textSize
-                                                clip: true
-                                            }
+                                            password: true
+                                            onAccepted: newPass1.focusInput()
                                         }
                                     }
 
@@ -514,25 +588,11 @@ Item {
                                             font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
-                                        Rectangle {
+                                        SettingField {
+                                            id: newPass1
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 30
-                                            color: theme.background
-                                            border.color: newPass1.activeFocus ? root.mutedText : root.borderSubtle
-                                            radius: Math.min(4, theme.radius)
-                                            TextInput {
-                                                id: newPass1
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 10
-                                                anchors.rightMargin: 10
-                                                verticalAlignment: Text.AlignVCenter
-                                                echoMode: TextInput.Password
-                                                font.letterSpacing: text.length > 0 ? 2 : 0
-                                                color: theme.foreground
-                                                font.family: theme.monoFont
-                                                font.pixelSize: theme.textSize
-                                                clip: true
-                                            }
+                                            password: true
+                                            onAccepted: newPass2.focusInput()
                                         }
                                     }
 
@@ -549,25 +609,11 @@ Item {
                                             font.pixelSize: theme.textSize
                                             color: theme.foreground
                                         }
-                                        Rectangle {
+                                        SettingField {
+                                            id: newPass2
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 30
-                                            color: theme.background
-                                            border.color: newPass2.activeFocus ? root.mutedText : root.borderSubtle
-                                            radius: Math.min(4, theme.radius)
-                                            TextInput {
-                                                id: newPass2
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 10
-                                                anchors.rightMargin: 10
-                                                verticalAlignment: Text.AlignVCenter
-                                                echoMode: TextInput.Password
-                                                font.letterSpacing: text.length > 0 ? 2 : 0
-                                                color: theme.foreground
-                                                font.family: theme.monoFont
-                                                font.pixelSize: theme.textSize
-                                                clip: true
-                                            }
+                                            password: true
+                                            onAccepted: root.submitChangePassphrase()
                                         }
                                     }
 
@@ -593,22 +639,7 @@ Item {
 
                                         QuietButton {
                                             label: qsTr("Change passphrase")
-                                            onClicked: {
-                                                if (newPass1.text.length < 4) {
-                                                    root.statusMsg = qsTr("Use at least 4 characters.")
-                                                    return
-                                                }
-                                                if (newPass1.text !== newPass2.text) {
-                                                    root.statusMsg = qsTr("Passphrases do not match.")
-                                                    return
-                                                }
-                                                if (backend.changePassphrase(curPass.text, newPass1.text)) {
-                                                    curPass.text = ""
-                                                    newPass1.text = ""
-                                                    newPass2.text = ""
-                                                    root.statusMsg = qsTr("Passphrase updated.")
-                                                }
-                                            }
+                                            onClicked: root.submitChangePassphrase()
                                         }
                                     }
                                 }
@@ -641,12 +672,13 @@ Item {
                             wrapMode: Text.Wrap
                         }
 
-                        // Bucket & credentials card.
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: r2Card.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
+                            border.width: root.onePx
+                            border.pixelAligned: false
                             border.color: root.borderSubtle
 
                             ColumnLayout {
@@ -666,31 +698,11 @@ Item {
                                         font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
-                                    Rectangle {
+                                    SettingField {
+                                        id: endpointInput
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 30
-                                        color: theme.background
-                                        border.color: endpointInput.activeFocus ? root.mutedText : root.borderSubtle
-                                        radius: Math.min(4, theme.radius)
-                                        TextInput {
-                                            id: endpointInput
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 10
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: theme.foreground
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.textSize
-                                            clip: true
-                                            Label {
-                                                anchors.fill: parent
-                                                verticalAlignment: Text.AlignVCenter
-                                                text: "https://<account>.r2.cloudflarestorage.com"
-                                                color: root.faintText
-                                                font: endpointInput.font
-                                                visible: endpointInput.text.length === 0
-                                            }
-                                        }
+                                        placeholder: "https://<account>.r2.cloudflarestorage.com"
+                                        onAccepted: bucketInput.focusInput()
                                     }
                                 }
 
@@ -707,23 +719,10 @@ Item {
                                         font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
-                                    Rectangle {
+                                    SettingField {
+                                        id: bucketInput
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 30
-                                        color: theme.background
-                                        border.color: bucketInput.activeFocus ? root.mutedText : root.borderSubtle
-                                        radius: Math.min(4, theme.radius)
-                                        TextInput {
-                                            id: bucketInput
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 10
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: theme.foreground
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.textSize
-                                            clip: true
-                                        }
+                                        onAccepted: regionInput.focusInput()
                                     }
                                 }
 
@@ -740,41 +739,15 @@ Item {
                                         font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
-                                    Rectangle {
+                                    SettingField {
+                                        id: regionInput
                                         Layout.preferredWidth: 110
-                                        Layout.preferredHeight: 30
-                                        color: theme.background
-                                        border.color: regionInput.activeFocus ? root.mutedText : root.borderSubtle
-                                        radius: Math.min(4, theme.radius)
-                                        TextInput {
-                                            id: regionInput
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 10
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: theme.foreground
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.textSize
-                                            clip: true
-                                        }
+                                        onAccepted: prefixInput.focusInput()
                                     }
-                                    Rectangle {
+                                    SettingField {
+                                        id: prefixInput
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 30
-                                        color: theme.background
-                                        border.color: prefixInput.activeFocus ? root.mutedText : root.borderSubtle
-                                        radius: Math.min(4, theme.radius)
-                                        TextInput {
-                                            id: prefixInput
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 10
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: theme.foreground
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.textSize
-                                            clip: true
-                                        }
+                                        onAccepted: accessKeyInput.focusInput()
                                     }
                                 }
 
@@ -791,23 +764,10 @@ Item {
                                         font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
-                                    Rectangle {
+                                    SettingField {
+                                        id: accessKeyInput
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 30
-                                        color: theme.background
-                                        border.color: accessKeyInput.activeFocus ? root.mutedText : root.borderSubtle
-                                        radius: Math.min(4, theme.radius)
-                                        TextInput {
-                                            id: accessKeyInput
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 10
-                                            verticalAlignment: Text.AlignVCenter
-                                            color: theme.foreground
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.textSize
-                                            clip: true
-                                        }
+                                        onAccepted: secretKeyInput.focusInput()
                                     }
                                 }
 
@@ -824,35 +784,14 @@ Item {
                                         font.pixelSize: theme.textSize
                                         color: theme.foreground
                                     }
-                                    Rectangle {
+                                    SettingField {
+                                        id: secretKeyInput
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 30
-                                        color: theme.background
-                                        border.color: secretKeyInput.activeFocus ? root.mutedText : root.borderSubtle
-                                        radius: Math.min(4, theme.radius)
-                                        TextInput {
-                                            id: secretKeyInput
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 10
-                                            verticalAlignment: Text.AlignVCenter
-                                            echoMode: TextInput.Password
-                                                font.letterSpacing: text.length > 0 ? 2 : 0
-                                            color: theme.foreground
-                                            font.family: theme.monoFont
-                                            font.pixelSize: theme.textSize
-                                            clip: true
-                                            Label {
-                                                anchors.fill: parent
-                                                verticalAlignment: Text.AlignVCenter
-                                                text: backend.r2HasSecretKey
-                                                    ? qsTr("saved in keyring — enter to replace")
-                                                    : ""
-                                                color: root.faintText
-                                                font: secretKeyInput.font
-                                                visible: secretKeyInput.text.length === 0
-                                            }
-                                        }
+                                        password: true
+                                        placeholder: backend.r2HasSecretKey
+                                            ? qsTr("saved in keyring — enter to replace")
+                                            : ""
+                                        onAccepted: root.submitSaveR2()
                                     }
                                 }
                             }
@@ -862,16 +801,17 @@ Item {
                             Layout.topMargin: 4
                             text: qsTr("BEHAVIOR")
                             font.family: theme.monoFont
-                            font.pixelSize: 10
+                            font.pixelSize: theme.captionSize
                             color: root.faintText
                         }
 
-                        // Sync options card.
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: behaviorCard.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
+                            border.width: root.onePx
+                            border.pixelAligned: false
                             border.color: root.borderSubtle
 
                             ColumnLayout {
@@ -968,20 +908,7 @@ Item {
 
                                     QuietButton {
                                         label: qsTr("Save")
-                                        onClicked: {
-                                            backend.saveR2Settings(
-                                                endpointInput.text,
-                                                bucketInput.text,
-                                                regionInput.text,
-                                                prefixInput.text,
-                                                root.pathStyleEnabled,
-                                                root.autoSyncEnabled,
-                                                accessKeyInput.text,
-                                                secretKeyInput.text
-                                            )
-                                            secretKeyInput.text = ""
-                                            root.statusMsg = qsTr("Sync settings saved.")
-                                        }
+                                        onClicked: root.submitSaveR2()
                                     }
                                 }
                             }
@@ -1028,6 +955,8 @@ Item {
                             Layout.preferredHeight: importCard.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
+                            border.width: root.onePx
+                            border.pixelAligned: false
                             border.color: root.borderSubtle
 
                             ColumnLayout {
@@ -1102,6 +1031,8 @@ Item {
                             Layout.preferredHeight: shortcutsCard.implicitHeight
                             radius: Math.min(6, theme.radius)
                             color: root.surfaceAlt
+                            border.width: root.onePx
+                            border.pixelAligned: false
                             border.color: root.borderSubtle
 
                             ColumnLayout {
