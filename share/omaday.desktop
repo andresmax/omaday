@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Omaday
+Comment=Native encrypted journal for Omarchy
+Comment[da]=Indbygget krypteret dagbog til Omarchy
+Exec=omaday %f
+Icon=omaday
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=omaday

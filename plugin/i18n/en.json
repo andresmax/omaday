@@ -1,0 +1,31 @@
+{
+  "tooltip.empty": "Omaday — no entry yet today (click to write, right-click to open)",
+  "tooltip.written": "Omaday — written today",
+  "tooltip.writtenStreak": {
+    "one": "Omaday — %1 day streak",
+    "other": "Omaday — %1 day streak"
+  },
+  "tooltip.locked": "Omaday — vault locked",
+  "streak": {
+    "one": "%1 d",
+    "other": "%1 d"
+  },
+  "action.sync": "Sync",
+  "action.open": "Open",
+  "action.save": "Save (Ctrl+Enter)",
+  "action.unlock": "Unlock",
+  "locked.prompt": "Your journal vault is locked. Enter your passphrase to unlock for this session.",
+  "locked.placeholder": "Passphrase",
+  "placeholder.entry": "Write a quick journal entry…",
+  "placeholder.location": "Location…",
+  "placeholder.tags": "Tags (comma-separated)…",
+  "mode.append": "Append to today",
+  "mode.new": "New entry",
+  "status.syncing": "Syncing…",
+  "notice.savedToday": "Saved to today",
+  "notice.savedNew": "Saved new entry",
+  "notice.synced": "Synced",
+  "error.save": "Could not save entry",
+  "error.unlock": "Incorrect passphrase",
+  "error.sync": "Sync failed — check R2 settings"
+}

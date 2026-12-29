@@ -1,0 +1,592 @@
+#include "backend.h"
+#include "markdownhighlighter.h"
+
+#include <QDate>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocale>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QTextDocument>
+#include <QTime>
+
+namespace {
+
+constexpr char kR2AccessKeyAccount[] = "r2-access-key-id";
+constexpr char kR2SecretKeyAccount[] = "r2-secret-access-key";
+
+} // namespace
+
+Backend::Backend(const QString &vaultPath, const QString &configPath,
+                 Keyring *keyring, const Theme *theme, QObject *parent)
+    : QObject(parent),
+      m_ownedKeyring(keyring ? nullptr : std::make_unique<SecretServiceKeyring>()),
+      m_keyring(keyring ? keyring : m_ownedKeyring.get()),
+      m_theme(theme),
+      m_configPath(configPath.isEmpty() ? defaultConfigPath() : configPath),
+      m_vault(m_keyring, this) {
+    loadConfig();
+
+    m_saveDebounce.setSingleShot(true);
+    m_saveDebounce.setInterval(400);
+    connect(&m_saveDebounce, &QTimer::timeout, this, &Backend::commitCurrentSave);
+
+    m_autoSyncDebounce.setSingleShot(true);
+    m_autoSyncDebounce.setInterval(2500);
+    connect(&m_autoSyncDebounce, &QTimer::timeout, this, &Backend::syncNow);
+
+    connect(&m_s3Sync, &S3Sync::finished, this, [this](bool ok, const S3SyncStats &stats, const QString &err) {
+        m_syncing = false;
+        if (ok) {
+            m_syncState = "synced";
+            m_syncError.clear();
+            m_lastSyncedIso = stats.lastSyncedIso;
+            saveConfig();
+        } else {
+            m_syncState = "error";
+            m_syncError = err;
+        }
+        emit syncStateChanged();
+    });
+
+    connect(&m_vault, &Vault::entriesChanged, this, &Backend::refreshEntries);
+    connect(&m_vault, &Vault::lockStateChanged, this, [this] {
+        if (m_vault.isLocked()) {
+            m_saveDebounce.stop();
+            m_dirty = false;
+            m_selectedId.clear();
+            m_current = Entry{};
+            emit selectionChanged();
+            emit currentStatsChanged();
+        }
+        emit vaultStateChanged();
+    });
+
+    const QString effectiveVault = !vaultPath.isEmpty() ? vaultPath : Vault::defaultVaultPath();
+    QString err;
+    if (!m_vault.open(effectiveVault, &err))
+        setError(err);
+
+    // Only watch system screen lock signals when running against the real desktop keyring.
+    if (!keyring)
+        m_vault.enableScreenLockWatcher();
+
+    refreshEntries();
+}
+
+Backend::~Backend() {
+    flushPendingSave();
+}
+
+QString Backend::defaultConfigPath() {
+    const QString cfg = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    return (cfg.isEmpty() ? QDir::homePath() + "/.config" : cfg) + "/omaday/config.json";
+}
+
+void Backend::loadConfig() {
+    QFile file(m_configPath);
+    if (file.open(QIODevice::ReadOnly)) {
+        const QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
+        m_sidebarVisible = obj.value("sidebarVisible").toBool(true);
+        const QJsonObject r2 = obj.value("r2").toObject();
+        m_r2Endpoint = r2.value("endpoint").toString();
+        m_r2Bucket = r2.value("bucket").toString();
+        m_r2Region = r2.value("region").toString("auto");
+        if (m_r2Region.isEmpty())
+            m_r2Region = "auto";
+        m_r2Prefix = r2.value("prefix").toString("omaday/");
+        m_r2PathStyle = r2.value("pathStyle").toBool(true);
+        m_r2AutoSync = r2.value("autoSync").toBool(false);
+        m_lastSyncedIso = r2.value("lastSyncedIso").toString();
+    }
+    if (m_keyring) {
+        m_r2AccessKeyId = m_keyring->loadSecret(kR2AccessKeyAccount);
+        m_r2HasSecretKey = !m_keyring->loadSecret(kR2SecretKeyAccount).isEmpty();
+    }
+}
+
+void Backend::saveConfig() const {
+    const QFileInfo info(m_configPath);
+    QDir().mkpath(info.absolutePath());
+
+    QJsonObject r2;
+    r2.insert("endpoint", m_r2Endpoint);
+    r2.insert("bucket", m_r2Bucket);
+    r2.insert("region", m_r2Region);
+    r2.insert("prefix", m_r2Prefix);
+    r2.insert("pathStyle", m_r2PathStyle);
+    r2.insert("autoSync", m_r2AutoSync);
+    if (!m_lastSyncedIso.isEmpty())
+        r2.insert("lastSyncedIso", m_lastSyncedIso);
+
+    QJsonObject root;
+    root.insert("version", 1);
+    root.insert("sidebarVisible", m_sidebarVisible);
+    root.insert("r2", r2);
+
+    QSaveFile file(m_configPath);
+    file.setDirectWriteFallback(false);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+        file.commit();
+    }
+}
+
+QStringList Backend::allTags() const {
+    return m_vault.isLocked() ? QStringList{} : m_vault.allTags();
+}
+
+QString Backend::currentDateText() const {
+    return m_current.created.isValid() ? m_current.created.toLocalTime().toString("yyyy-MM-dd") : QString();
+}
+
+QString Backend::currentTimeText() const {
+    return m_current.created.isValid() ? m_current.created.toLocalTime().toString("HH:mm") : QString();
+}
+
+void Backend::setSearchQuery(const QString &query) {
+    if (m_searchQuery == query)
+        return;
+    m_searchQuery = query;
+    emit filterChanged();
+    rebuildFilteredList();
+}
+
+void Backend::setActiveTag(const QString &tag) {
+    if (m_activeTag == tag)
+        return;
+    m_activeTag = tag;
+    emit filterChanged();
+    rebuildFilteredList();
+}
+
+void Backend::setSidebarVisible(bool visible) {
+    if (m_sidebarVisible == visible)
+        return;
+    m_sidebarVisible = visible;
+    saveConfig();
+    emit uiConfigChanged();
+}
+
+bool Backend::syncConfigured() const {
+    return !m_r2Endpoint.trimmed().isEmpty()
+           && !m_r2Bucket.trimmed().isEmpty()
+           && !m_r2AccessKeyId.trimmed().isEmpty()
+           && m_r2HasSecretKey;
+}
+
+void Backend::refreshEntries() {
+    m_allEntries = m_vault.isLocked() ? QList<Entry>{} : m_vault.entries();
+
+    // Preserve active selection if it still exists; otherwise pick the newest entry.
+    if (m_vault.isLocked()) {
+        m_selectedId.clear();
+        m_current = Entry{};
+    } else if (!m_selectedId.isEmpty() && m_vault.hasEntry(m_selectedId)) {
+        if (!m_dirty) {
+            const Entry disk = m_vault.entry(m_selectedId);
+            if (disk.updated != m_current.updated || disk.body != m_current.body
+                || disk.location != m_current.location || disk.tags != m_current.tags) {
+                m_current = disk;
+                emit selectionChanged();
+                emit currentStatsChanged();
+            }
+        }
+    } else if (!m_allEntries.isEmpty()) {
+        m_selectedId = m_allEntries.first().id;
+        m_current = m_allEntries.first();
+        emit selectionChanged();
+        emit currentStatsChanged();
+    } else {
+        m_selectedId.clear();
+        m_current = Entry{};
+        emit selectionChanged();
+        emit currentStatsChanged();
+    }
+
+    rebuildFilteredList();
+}
+
+void Backend::rebuildFilteredList() {
+    QVariantList result;
+    const QDate today = QDate::currentDate();
+    const QString query = m_searchQuery.trimmed();
+
+    for (const Entry &entry : m_allEntries) {
+        if (!m_activeTag.isEmpty()) {
+            bool tagMatch = false;
+            for (const QString &t : entry.tags) {
+                if (t.compare(m_activeTag, Qt::CaseInsensitive) == 0) {
+                    tagMatch = true;
+                    break;
+                }
+            }
+            if (!tagMatch)
+                continue;
+        }
+        if (!query.isEmpty()) {
+            const bool match = entry.body.contains(query, Qt::CaseInsensitive)
+                               || entry.location.contains(query, Qt::CaseInsensitive)
+                               || entry.tags.join(' ').contains(query, Qt::CaseInsensitive)
+                               || entry.created.toLocalTime().toString("yyyy-MM-dd").contains(query);
+            if (!match)
+                continue;
+        }
+
+        const QDateTime local = entry.created.toLocalTime();
+        const QLocale loc;
+        QVariantMap item;
+        item.insert("id", entry.id);
+        item.insert("title", entry.title());
+        item.insert("preview", entry.preview());
+        item.insert("dayNumber", local.toString("dd"));
+        item.insert("weekday", loc.toString(local.date(), "ddd"));
+        item.insert("timeText", local.toString("HH:mm"));
+        item.insert("monthKey", local.toString("yyyy-MM"));
+        item.insert("monthLabel", loc.toString(local.date(), "MMMM yyyy"));
+        item.insert("location", entry.location);
+        item.insert("tags", entry.tags);
+        item.insert("wordCount", entry.wordCount());
+        item.insert("isToday", local.date() == today);
+        result.append(item);
+    }
+
+    m_filteredEntries = result;
+    emit entriesChanged();
+}
+
+void Backend::newEntry() {
+    if (m_vault.isLocked())
+        return;
+    flushPendingSave();
+    QString err;
+    const QStringList initialTags = m_activeTag.isEmpty() ? QStringList{} : QStringList{m_activeTag};
+    const Entry created = m_vault.createEntry({}, initialTags, {}, {}, &err);
+    if (created.id.isEmpty()) {
+        setError(err);
+        return;
+    }
+    m_selectedId = created.id;
+    m_current = created;
+    m_dirty = false;
+    m_saveState = "saved";
+    emit saveStateChanged();
+    emit selectionChanged();
+    emit currentStatsChanged();
+    emit focusEditorRequested();
+}
+
+void Backend::selectEntry(const QString &id) {
+    if (m_vault.isLocked() || id.isEmpty() || id == m_selectedId)
+        return;
+    flushPendingSave();
+    if (!m_vault.hasEntry(id))
+        return;
+    m_selectedId = id;
+    m_current = m_vault.entry(id);
+    m_dirty = false;
+    m_saveState = "saved";
+    emit saveStateChanged();
+    emit selectionChanged();
+    emit currentStatsChanged();
+}
+
+void Backend::selectRelative(int delta) {
+    if (m_filteredEntries.isEmpty() || delta == 0)
+        return;
+    int currentIdx = -1;
+    for (int i = 0; i < m_filteredEntries.size(); ++i) {
+        if (m_filteredEntries.at(i).toMap().value("id").toString() == m_selectedId) {
+            currentIdx = i;
+            break;
+        }
+    }
+    int nextIdx = currentIdx < 0 ? 0 : std::clamp(currentIdx + delta, 0, static_cast<int>(m_filteredEntries.size()) - 1);
+    selectEntry(m_filteredEntries.at(nextIdx).toMap().value("id").toString());
+}
+
+void Backend::updateCurrentBody(const QString &rawText) {
+    if (m_vault.isLocked() || m_selectedId.isEmpty())
+        return;
+    if (m_current.body == rawText)
+        return;
+    m_current.body = rawText;
+    emit currentStatsChanged();
+    scheduleSave();
+}
+
+void Backend::updateCurrentLocation(const QString &location) {
+    if (m_vault.isLocked() || m_selectedId.isEmpty())
+        return;
+    const QString cleaned = location.trimmed();
+    if (m_current.location == cleaned)
+        return;
+    m_current.location = cleaned;
+    scheduleSave();
+}
+
+bool Backend::updateCurrentDateTime(const QString &dateStr, const QString &timeStr) {
+    if (m_vault.isLocked() || m_selectedId.isEmpty())
+        return false;
+    const QDate date = QDate::fromString(dateStr.trimmed(), "yyyy-MM-dd");
+    const QTime time = QTime::fromString(timeStr.trimmed(), "HH:mm");
+    if (!date.isValid() || !time.isValid()) {
+        setError(tr("Invalid date or time format. Use YYYY-MM-DD and HH:MM."));
+        return false;
+    }
+    m_current.created = QDateTime(date, time);
+    m_dirty = true;
+    commitCurrentSave();
+    emit selectionChanged();
+    return true;
+}
+
+void Backend::addTagToCurrent(const QString &tag) {
+    if (m_vault.isLocked() || m_selectedId.isEmpty())
+        return;
+    QStringList tags = m_current.tags;
+    tags.append(tag);
+    const QStringList normalized = Entry::normalizeTags(tags);
+    if (normalized == m_current.tags)
+        return;
+    m_current.tags = normalized;
+    m_dirty = true;
+    commitCurrentSave();
+    emit selectionChanged();
+}
+
+void Backend::removeTagFromCurrent(const QString &tag) {
+    if (m_vault.isLocked() || m_selectedId.isEmpty())
+        return;
+    QStringList updated;
+    for (const QString &t : m_current.tags) {
+        if (t.compare(tag, Qt::CaseInsensitive) != 0)
+            updated.append(t);
+    }
+    if (updated == m_current.tags)
+        return;
+    m_current.tags = updated;
+    m_dirty = true;
+    commitCurrentSave();
+    emit selectionChanged();
+}
+
+void Backend::deleteCurrentEntry() {
+    if (m_vault.isLocked() || m_selectedId.isEmpty())
+        return;
+    m_saveDebounce.stop();
+    m_dirty = false;
+    const QString toDelete = m_selectedId;
+
+    // Pick neighbor before deleting so the selection moves smoothly.
+    QString nextId;
+    for (int i = 0; i < m_filteredEntries.size(); ++i) {
+        if (m_filteredEntries.at(i).toMap().value("id").toString() == toDelete) {
+            if (i + 1 < m_filteredEntries.size())
+                nextId = m_filteredEntries.at(i + 1).toMap().value("id").toString();
+            else if (i > 0)
+                nextId = m_filteredEntries.at(i - 1).toMap().value("id").toString();
+            break;
+        }
+    }
+
+    QString err;
+    if (!m_vault.deleteEntry(toDelete, &err)) {
+        setError(err);
+        return;
+    }
+    m_selectedId = nextId;
+    if (!m_selectedId.isEmpty() && m_vault.hasEntry(m_selectedId)) {
+        m_current = m_vault.entry(m_selectedId);
+    } else {
+        m_selectedId.clear();
+        m_current = Entry{};
+    }
+    emit selectionChanged();
+    emit currentStatsChanged();
+    refreshEntries();
+}
+
+void Backend::scheduleSave() {
+    m_dirty = true;
+    if (m_saveState != "saving") {
+        m_saveState = "saving";
+        emit saveStateChanged();
+    }
+    m_saveDebounce.start();
+}
+
+void Backend::commitCurrentSave() {
+    if (!m_dirty || m_vault.isLocked() || m_selectedId.isEmpty())
+        return;
+    m_saveDebounce.stop();
+    m_dirty = false;
+    QString err;
+    if (!m_vault.saveEntry(m_current, &err)) {
+        setError(err);
+        m_saveState = "error";
+        emit saveStateChanged();
+        return;
+    }
+    m_current = m_vault.entry(m_selectedId);
+    m_saveState = "saved";
+    emit saveStateChanged();
+    if (m_r2AutoSync && syncConfigured())
+        m_autoSyncDebounce.start();
+}
+
+void Backend::flushPendingSave() {
+    if (m_dirty)
+        commitCurrentSave();
+}
+
+bool Backend::unlockVault(const QString &passphrase) {
+    QString err;
+    if (!m_vault.unlock(passphrase, true, &err)) {
+        setError(tr("Incorrect passphrase."));
+        return false;
+    }
+    clearError();
+    refreshEntries();
+    return true;
+}
+
+void Backend::lockVault() {
+    flushPendingSave();
+    m_vault.lock();
+}
+
+bool Backend::enableEncryption(const QString &passphrase) {
+    flushPendingSave();
+    QString err;
+    if (!m_vault.enableEncryption(passphrase, true, &err)) {
+        setError(err);
+        return false;
+    }
+    clearError();
+    return true;
+}
+
+bool Backend::disableEncryption(const QString &currentPassphrase) {
+    flushPendingSave();
+    QString err;
+    if (!m_vault.disableEncryption(currentPassphrase, &err)) {
+        setError(tr("Incorrect passphrase."));
+        return false;
+    }
+    clearError();
+    return true;
+}
+
+bool Backend::changePassphrase(const QString &currentPassphrase, const QString &newPassphrase) {
+    QString err;
+    if (!m_vault.changePassphrase(currentPassphrase, newPassphrase, &err)) {
+        setError(tr("Could not change passphrase. Check your current passphrase."));
+        return false;
+    }
+    clearError();
+    return true;
+}
+
+void Backend::saveR2Settings(const QString &endpoint, const QString &bucket,
+                             const QString &region, const QString &prefix,
+                             bool pathStyle, bool autoSync,
+                             const QString &accessKeyId, const QString &secretAccessKey) {
+    m_r2Endpoint = endpoint.trimmed();
+    while (m_r2Endpoint.endsWith('/'))
+        m_r2Endpoint.chop(1);
+    m_r2Bucket = bucket.trimmed();
+    m_r2Region = region.trimmed().isEmpty() ? QStringLiteral("auto") : region.trimmed();
+    m_r2Prefix = prefix.trimmed();
+    if (!m_r2Prefix.isEmpty() && !m_r2Prefix.endsWith('/'))
+        m_r2Prefix += '/';
+    m_r2PathStyle = pathStyle;
+    m_r2AutoSync = autoSync;
+
+    if (m_keyring) {
+        if (!accessKeyId.trimmed().isEmpty()) {
+            m_r2AccessKeyId = accessKeyId.trimmed();
+            m_keyring->storeSecret(kR2AccessKeyAccount, m_r2AccessKeyId);
+        }
+        if (!secretAccessKey.isEmpty()) {
+            m_keyring->storeSecret(kR2SecretKeyAccount, secretAccessKey);
+            m_r2HasSecretKey = true;
+        }
+    }
+
+    saveConfig();
+    emit syncConfigChanged();
+}
+
+void Backend::clearR2Credentials() {
+    if (m_keyring) {
+        m_keyring->clearSecret(kR2AccessKeyAccount);
+        m_keyring->clearSecret(kR2SecretKeyAccount);
+    }
+    m_r2AccessKeyId.clear();
+    m_r2HasSecretKey = false;
+    emit syncConfigChanged();
+}
+
+void Backend::syncNow() {
+    if (m_syncing)
+        return;
+    if (!syncConfigured()) {
+        m_syncState = "error";
+        m_syncError = tr("Configure Cloudflare R2 in Settings first.");
+        emit syncStateChanged();
+        return;
+    }
+    flushPendingSave();
+    S3Config cfg;
+    cfg.endpoint = m_r2Endpoint;
+    cfg.bucket = m_r2Bucket;
+    cfg.region = m_r2Region;
+    cfg.prefix = m_r2Prefix;
+    cfg.pathStyle = m_r2PathStyle;
+    cfg.accessKeyId = m_r2AccessKeyId;
+    cfg.secretAccessKey = m_keyring ? m_keyring->loadSecret(kR2SecretKeyAccount) : QString();
+    if (!cfg.isValid()) {
+        m_syncState = "error";
+        m_syncError = tr("Configure Cloudflare R2 in Settings first.");
+        emit syncStateChanged();
+        return;
+    }
+    m_syncing = true;
+    m_syncState = "syncing";
+    m_syncError.clear();
+    emit syncStateChanged();
+    m_s3Sync.startSync(&m_vault, cfg);
+}
+
+void Backend::refreshLocaleFormatting() {
+    rebuildFilteredList();
+}
+
+void Backend::attachHighlighter(QQuickTextDocument *doc) {
+    if (!doc || !doc->textDocument())
+        return;
+    new MarkdownHighlighter(doc->textDocument(), m_theme);
+}
+
+QString Backend::extractRawText(QQuickTextDocument *doc) const {
+    if (!doc || !doc->textDocument())
+        return {};
+    QString raw = doc->textDocument()->toRawText();
+    raw.replace(QChar::ParagraphSeparator, QChar('\n'));
+    return raw;
+}
+
+void Backend::setError(const QString &message) {
+    if (m_errorMessage == message)
+        return;
+    m_errorMessage = message;
+    emit errorChanged();
+}
+
+void Backend::clearError() {
+    setError({});
+}

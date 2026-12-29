@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "max.omaday",
+  "name": "Omaday",
+  "version": "0.1.0",
+  "author": "max",
+  "description": "Quick-capture journal entries and track your writing streak from the bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omaday",
+    "description": "Quick-capture journal entries and track your writing streak from the bar",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
