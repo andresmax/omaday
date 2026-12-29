@@ -21,7 +21,6 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     property bool settingsOpen: false
     property string pendingDeleteId: ""
-    readonly property bool typingInField: activeFocusItem !== null && activeFocusItem.hasOwnProperty("cursorPosition")
 
     function askDeleteEntry(entryId) {
         if (!entryId)
@@ -44,22 +43,6 @@ ApplicationWindow {
 
     // Editor-safe shortcuts (never claim bare typing keys).
     Shortcut { sequence: "Ctrl+N"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.newEntry() }
-    Shortcut {
-        sequence: "Ctrl+F"
-        enabled: !backend.locked && !win.settingsOpen
-        onActivated: {
-            backend.sidebarVisible = true
-            sidebar.focusSearch()
-        }
-    }
-    Shortcut {
-        sequence: "/"
-        enabled: !backend.locked && !win.settingsOpen && !win.typingInField && !helpOverlay.opened
-        onActivated: {
-            backend.sidebarVisible = true
-            sidebar.focusSearch()
-        }
-    }
     Shortcut {
         sequence: "Ctrl+\\"
         enabled: !backend.locked && !win.settingsOpen

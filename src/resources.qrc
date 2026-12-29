@@ -16,7 +16,6 @@
         <file alias="icons/lock.svg">icons/lock.svg</file>
         <file alias="icons/panel-left.svg">icons/panel-left.svg</file>
         <file alias="icons/plus.svg">icons/plus.svg</file>
-        <file alias="icons/search.svg">icons/search.svg</file>
         <file alias="icons/trash.svg">icons/trash.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
