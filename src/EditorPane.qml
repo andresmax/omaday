@@ -63,7 +63,7 @@ Item {
                     selectionColor: theme.colors.selection
                     selectedTextColor: theme.foreground
                     font.family: theme.monoFont
-                    font.pixelSize: Math.max(15, theme.textSize + 4)
+                    font.pixelSize: theme.textSize + 2
                     leftPadding: 0
                     rightPadding: 8
                     topPadding: 56

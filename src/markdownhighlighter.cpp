@@ -32,10 +32,8 @@ void MarkdownHighlighter::highlightBlock(const QString &text) {
         headingFmt.setFontWeight(level <= 2 ? QFont::Bold : QFont::DemiBold);
         headingFmt.setForeground(fg);
         if (level == 1)
-            headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 3);
-        else if (level == 2)
             headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 2);
-        else if (level == 3)
+        else if (level == 2)
             headingFmt.setProperty(QTextFormat::FontSizeAdjustment, 1);
         setFormat(0, text.size(), headingFmt);
 
