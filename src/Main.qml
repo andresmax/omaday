@@ -20,7 +20,15 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     property bool settingsOpen: false
+    property string pendingDeleteId: ""
     readonly property bool typingInField: activeFocusItem !== null && activeFocusItem.hasOwnProperty("cursorPosition")
+
+    function askDeleteEntry(entryId) {
+        if (!entryId)
+            return
+        pendingDeleteId = entryId
+        deleteConfirmPopup.open()
+    }
     readonly property color surfaceAlt: theme.light
         ? Qt.darker(theme.background, 1.03)
         : Qt.lighter(theme.background, 1.12)
@@ -61,17 +69,12 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Down"; enabled: !backend.locked && !win.settingsOpen; onActivated: backend.selectRelative(1) }
     Shortcut { sequence: "Ctrl+L"; enabled: backend.encrypted && !backend.locked; onActivated: { win.settingsOpen = false; backend.lockVault() } }
     Shortcut { sequence: "Ctrl+Shift+S"; enabled: !backend.locked; onActivated: backend.syncNow() }
-    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && backend.hasSelectedEntry; onActivated: editorPane.confirmingDelete = !editorPane.confirmingDelete }
+    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !backend.locked && !win.settingsOpen && backend.hasSelectedEntry; onActivated: win.askDeleteEntry(backend.selectedEntryId) }
     Shortcut { sequence: "Ctrl+,"; enabled: !backend.locked; onActivated: win.settingsOpen = !win.settingsOpen }
     Shortcut {
         sequence: "Escape"
-        enabled: (win.settingsOpen || editorPane.confirmingDelete) && !helpOverlay.opened
-        onActivated: {
-            if (editorPane.confirmingDelete)
-                editorPane.confirmingDelete = false
-            else
-                win.settingsOpen = false
-        }
+        enabled: win.settingsOpen && !helpOverlay.opened && !deleteConfirmPopup.opened
+        onActivated: win.settingsOpen = false
     }
     Shortcut { sequence: "F1"; onActivated: helpOverlay.opened ? helpOverlay.close() : helpOverlay.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: helpOverlay.opened ? helpOverlay.close() : helpOverlay.open() }
@@ -158,6 +161,9 @@ ApplicationWindow {
                                 settingsView.activeSection = section
                                 win.settingsOpen = true
                             }
+                            onDeleteEntryRequested: function(entryId) {
+                                win.askDeleteEntry(entryId)
+                            }
                         }
 
                         Rectangle {
@@ -202,5 +208,121 @@ ApplicationWindow {
         rightToLeft: win.rightToLeft
         borderSubtle: win.borderSubtle
         mutedText: win.mutedText
+    }
+
+    // Minimal monospace delete confirmation modal matching Omaday's visual language.
+    Popup {
+        id: deleteConfirmPopup
+        objectName: "deleteConfirmPopup"
+        anchors.centerIn: Overlay.overlay
+        width: 340
+        modal: true
+        focus: true
+        padding: 20
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        Overlay.modal: Rectangle {
+            color: Qt.rgba(0, 0, 0, theme.light ? 0.22 : 0.48)
+        }
+
+        background: Rectangle {
+            color: theme.background
+            border.color: win.borderSubtle
+            border.width: 1
+            radius: Math.min(6, Math.max(4, theme.radius))
+        }
+
+        Column {
+            width: parent.width
+            spacing: 12
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            Label {
+                width: parent.width
+                text: qsTr("Delete entry?")
+                font.family: theme.monoFont
+                font.pixelSize: theme.titleSize
+                font.weight: Font.Medium
+                color: theme.foreground
+            }
+
+            Label {
+                width: parent.width
+                text: qsTr("This removes the entry from your journal. If sync is enabled, the deletion will also sync.")
+                font.family: theme.monoFont
+                font.pixelSize: theme.textSize
+                color: win.mutedText
+                wrapMode: Text.Wrap
+            }
+
+            RowLayout {
+                width: parent.width
+                spacing: 8
+
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    implicitWidth: cancelLbl.implicitWidth + 20
+                    implicitHeight: 28
+                    radius: Math.min(4, theme.radius)
+                    color: cancelHover.hovered
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                        : "transparent"
+                    border.width: 1
+                    border.color: cancelHover.hovered ? win.mutedText : win.borderSubtle
+
+                    HoverHandler { id: cancelHover }
+                    Label {
+                        id: cancelLbl
+                        anchors.centerIn: parent
+                        text: qsTr("Cancel")
+                        font.family: theme.monoFont
+                        font.pixelSize: theme.textSize
+                        color: theme.foreground
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            win.pendingDeleteId = ""
+                            deleteConfirmPopup.close()
+                        }
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: deleteLbl.implicitWidth + 20
+                    implicitHeight: 28
+                    radius: Math.min(4, theme.radius)
+                    color: delBtnHover.hovered
+                        ? Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.22)
+                        : Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.12)
+                    border.width: 1
+                    border.color: Qt.rgba(theme.colors.red.r, theme.colors.red.g, theme.colors.red.b, 0.5)
+
+                    HoverHandler { id: delBtnHover }
+                    Label {
+                        id: deleteLbl
+                        anchors.centerIn: parent
+                        text: qsTr("Delete")
+                        font.family: theme.monoFont
+                        font.pixelSize: theme.textSize
+                        color: theme.colors.red
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const id = win.pendingDeleteId
+                            win.pendingDeleteId = ""
+                            deleteConfirmPopup.close()
+                            if (id !== "")
+                                backend.deleteEntry(id)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

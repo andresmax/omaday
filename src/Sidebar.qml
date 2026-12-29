@@ -15,6 +15,7 @@ Item {
     required property color faintText
 
     signal settingsRequested(int section)
+    signal deleteEntryRequested(string entryId)
 
     readonly property color rowIdleText: theme.light
         ? Qt.lighter(theme.foreground, 1.18)
@@ -537,7 +538,7 @@ Item {
                         const id = root.menuEntryId
                         entryMenu.close()
                         if (id !== "")
-                            backend.deleteEntry(id)
+                            root.deleteEntryRequested(id)
                     }
                 }
             }

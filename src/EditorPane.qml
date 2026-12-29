@@ -15,12 +15,10 @@ Item {
     required property color faintText
 
     property bool syncingEditorText: false
-    property bool confirmingDelete: false
 
     function loadCurrentEntryIntoEditor() {
         syncingEditorText = true
         editor.text = backend.hasSelectedEntry ? backend.currentBody : ""
-        confirmingDelete = false
         syncingEditorText = false
     }
 
@@ -65,11 +63,11 @@ Item {
                     selectionColor: theme.colors.selection
                     selectedTextColor: theme.foreground
                     font.family: theme.monoFont
-                    font.pixelSize: theme.textSize
+                    font.pixelSize: Math.max(15, theme.textSize + 4)
                     leftPadding: 0
                     rightPadding: 8
-                    topPadding: 20
-                    bottomPadding: 48
+                    topPadding: 56
+                    bottomPadding: 56
                     background: null
 
                     Label {
@@ -272,7 +270,7 @@ Item {
 
             // Sync error (only if an error occurred).
             Label {
-                visible: backend.syncError !== "" && !root.confirmingDelete
+                visible: backend.syncError !== ""
                 text: backend.syncError
                 font.family: theme.monoFont
                 font.pixelSize: theme.captionSize
@@ -281,52 +279,9 @@ Item {
                 Layout.maximumWidth: 260
             }
 
-            // Quiet inline delete confirmation (triggered by Ctrl+Shift+D).
-            RowLayout {
-                visible: root.confirmingDelete && backend.hasSelectedEntry
-                spacing: 10
-
-                Label {
-                    text: qsTr("delete entry?")
-                    font.family: theme.monoFont
-                    font.pixelSize: theme.captionSize
-                    color: root.mutedText
-                }
-
-                Label {
-                    text: qsTr("yes")
-                    font.family: theme.monoFont
-                    font.pixelSize: theme.captionSize
-                    color: confirmYesHover.hovered ? theme.colors.red : theme.foreground
-                    HoverHandler { id: confirmYesHover }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.confirmingDelete = false
-                            backend.deleteCurrentEntry()
-                        }
-                    }
-                }
-
-                Label {
-                    text: qsTr("cancel")
-                    font.family: theme.monoFont
-                    font.pixelSize: theme.captionSize
-                    color: confirmNoHover.hovered ? theme.foreground : root.faintText
-                    HoverHandler { id: confirmNoHover }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.confirmingDelete = false
-                    }
-                }
-            }
-
             // Word count in the bottom-right corner.
             Label {
                 objectName: "wordCountLabel"
-                visible: !root.confirmingDelete
                 text: qsTr("%Ln Words", "", backend.currentWordCount)
                 font.family: theme.monoFont
                 font.pixelSize: theme.captionSize
