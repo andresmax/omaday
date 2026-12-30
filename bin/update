@@ -17,7 +17,9 @@ if [[ -d "$plugin_dir" ]]; then
   if command -v omarchy >/dev/null 2>&1; then
     omarchy plugin validate "$plugin_dir"
   fi
-  if command -v omarchy-shell >/dev/null 2>&1; then
+  if command -v omarchy-restart-shell >/dev/null 2>&1; then
+    omarchy-restart-shell >/dev/null 2>&1 || true
+  elif command -v omarchy-shell >/dev/null 2>&1; then
     omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
   fi
 fi
