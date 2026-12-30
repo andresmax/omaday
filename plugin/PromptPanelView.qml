@@ -19,6 +19,7 @@ PanelKeyCatcher {
   property bool writtenToday: false
   property int streak: 0
   property int fixedPromptIndex: -1
+  property string appVersion: "0.1.0"
 
   signal newEntryRequested()
   signal gratitudeRequested()
@@ -36,7 +37,6 @@ PanelKeyCatcher {
   property int currentPromptIndex: 0
   property int cursorIndex: 0
   property bool cursorActive: false
-  property var nowDate: new Date()
 
   implicitHeight: column.implicitHeight
 
@@ -65,7 +65,6 @@ PanelKeyCatcher {
 
   onActiveChanged: {
     if (active) {
-      nowDate = new Date()
       cursorActive = false
       cursorIndex = 0
       pickRandomPrompt(true)
@@ -105,22 +104,6 @@ PanelKeyCatcher {
     else if (t === "2") activateIndex(1)
     else if (t === "3") activateIndex(2)
     else if (t === "r" || t === "R") pickRandomPrompt(true)
-  }
-
-  readonly property string greetingText: {
-    if (!root.locked && root.writtenToday)
-      return root.strings.t("greeting.writtenToday")
-    const hour = root.nowDate.getHours()
-    if (hour >= 5 && hour < 12)
-      return root.strings.t("greeting.morning")
-    if (hour >= 12 && hour < 18)
-      return root.strings.t("greeting.afternoon")
-    return root.strings.t("greeting.evening")
-  }
-
-  readonly property string dateText: {
-    const loc = Qt.locale(Commons.I18n.formatLocale)
-    return loc.toString(root.nowDate, "dddd, MMMM d")
   }
 
   component PromptCard : CursorSurface {
@@ -242,25 +225,37 @@ PanelKeyCatcher {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
-    spacing: Style.space(12)
+    spacing: Style.space(10)
 
-    // Quiet header strip: today's date on the left, "open" on the right.
+    // Quiet header strip: "omaday v0.1.0" on the left, "open" on the right.
     Item {
       width: parent.width
-      implicitHeight: Math.max(dateLbl.implicitHeight, openLbl.implicitHeight)
+      implicitHeight: Math.max(brandRow.implicitHeight, openLbl.implicitHeight)
 
-      Text {
-        id: dateLbl
+      Row {
+        id: brandRow
         anchors.left: parent.left
-        anchors.right: openLbl.left
-        anchors.rightMargin: Style.space(10)
         anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: root.dateText
-        color: root.muted
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-        elide: Text.ElideRight
+        spacing: Style.space(6)
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: "omaday"
+          color: root.fg
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          font.weight: Font.Medium
+        }
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: "v" + root.appVersion
+          color: root.faint
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
       }
 
       Text {
@@ -284,18 +279,6 @@ PanelKeyCatcher {
           onClicked: root.openAppRequested()
         }
       }
-    }
-
-    // Warm, calm invitation to write.
-    Text {
-      width: parent.width
-      textFormat: Text.PlainText
-      text: root.greetingText
-      color: root.fg
-      font.family: Style.font.family
-      font.pixelSize: Style.font.subtitle
-      font.weight: Font.Medium
-      wrapMode: Text.Wrap
     }
 
     // 3 journaling entry buttons: blank, gratitude, and random homepage prompt.
