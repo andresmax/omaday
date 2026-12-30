@@ -7,8 +7,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Bar icon and quick-capture KeyboardPanel for Omaday.
-// Left-click opens quick capture; right-click launches the full Omaday app.
+// Bar icon and journaling prompt KeyboardPanel for Omaday.
+// Left-click opens the journaling prompt panel; right-click opens the full Omaday app.
 BarWidget {
   id: root
   moduleName: "max.omaday"
@@ -24,6 +24,7 @@ BarWidget {
   property int streak: 0
   property bool locked: false
   property bool encrypted: false
+  property int promptIndex: -1
   property string omadayBin: "omaday"
 
   function open() { opened = true }
@@ -39,12 +40,25 @@ BarWidget {
       statusProc.running = true
   }
 
-  function openFullApp() {
+  function launchApp(extraArgs) {
     root.close()
-    root.bar.run(root.omadayBin)
+    const base = Util.shellQuote(root.omadayBin)
+    root.bar.run(extraArgs ? (base + " " + extraArgs) : base)
+  }
+
+  function openFullApp() { launchApp("") }
+  function launchNewEntry() { launchApp("--new") }
+  function launchGratitude() { launchApp("--gratitude") }
+  function launchPrompt(index) {
+    const idx = Math.max(0, Math.min(15, Math.floor(Number(index) || 0)))
+    launchApp("--prompt-index " + idx)
   }
 
   Component.onCompleted: refreshStatus()
+
+  onOpenedChanged: {
+    if (opened) refreshStatus()
+  }
 
   Translations { id: catalog; directory: Qt.resolvedUrl("i18n") }
 
@@ -77,13 +91,11 @@ BarWidget {
     fixedWidth: vertical ? -1 : Style.bar.iconSlot
     fixedHeight: vertical ? Style.bar.iconSlot : -1
     tooltipText: {
-      if (root.locked)
-        return catalog.t("tooltip.locked")
-      if (root.writtenToday && root.streak > 0)
+      if (!root.locked && root.writtenToday && root.streak > 0)
         return catalog.tn("tooltip.writtenStreak", root.streak).arg(Commons.I18n.formatNumber(root.streak))
-      if (root.writtenToday)
+      if (!root.locked && root.writtenToday)
         return catalog.t("tooltip.written")
-      return catalog.t("tooltip.empty")
+      return catalog.t("tooltip.default")
     }
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.RightButton) {
@@ -100,7 +112,7 @@ BarWidget {
       scale: button.pressScale
       color: button.foreground
       dotColor: button.foreground
-      writtenToday: root.writtenToday
+      writtenToday: !root.locked && root.writtenToday
     }
   }
 
@@ -110,25 +122,23 @@ BarWidget {
     owner: root
     bar: root.bar
     open: root.opened
-    focusTarget: loadedContent ? loadedContent.focusItem : null
-    contentWidth: fittedContentWidth(Style.space(440))
-    contentHeight: fittedContentHeight(Style.space(264))
+    focusTarget: panel.loadedContent
+    contentWidth: panel.fittedContentWidth(Style.space(360))
+    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-    content: QuickEntryView {
+    content: PromptPanelView {
       anchors.fill: parent
       strings: catalog
+      bar: root.bar
+      owner: root
       active: root.opened
-      omadayBin: root.omadayBin
       locked: root.locked
-      encrypted: root.encrypted
       writtenToday: root.writtenToday
       streak: root.streak
-      onStatusUpdated: function(isLocked, isEncrypted, isWrittenToday, streakCount) {
-        root.locked = isLocked
-        root.encrypted = isEncrypted
-        root.writtenToday = isWrittenToday
-        root.streak = streakCount
-      }
+      fixedPromptIndex: root.promptIndex
+      onNewEntryRequested: root.launchNewEntry()
+      onGratitudeRequested: root.launchGratitude()
+      onPromptRequested: function(idx) { root.launchPrompt(idx) }
       onOpenAppRequested: root.openFullApp()
       onCloseRequested: root.close()
     }

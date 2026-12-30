@@ -28,6 +28,41 @@ QString parseVaultArg(const QStringList &args) {
     return {};
 }
 
+Backend::StartupIntent parseStartupIntent(const QStringList &args) {
+    Backend::StartupIntent intent;
+    for (int i = 1; i < args.size(); ++i) {
+        const QString &a = args.at(i);
+        if (a == "--vault") {
+            ++i;
+            continue;
+        }
+        if (a.startsWith("--vault="))
+            continue;
+        if (a == "--new") {
+            intent = {Backend::StartupIntent::Kind::NewEntry, -1, {}};
+        } else if (a == "--gratitude") {
+            intent = {Backend::StartupIntent::Kind::Gratitude, -1, {}};
+        } else if (a == "--random-prompt") {
+            intent = {Backend::StartupIntent::Kind::RandomPrompt, -1, {}};
+        } else if (a == "--prompt-index" && i + 1 < args.size()) {
+            bool ok = false;
+            const int idx = args.at(++i).toInt(&ok);
+            if (ok)
+                intent = {Backend::StartupIntent::Kind::PromptIndex, idx, {}};
+        } else if (a.startsWith("--prompt-index=")) {
+            bool ok = false;
+            const int idx = a.mid(15).toInt(&ok);
+            if (ok)
+                intent = {Backend::StartupIntent::Kind::PromptIndex, idx, {}};
+        } else if (a == "--prompt" && i + 1 < args.size()) {
+            intent = {Backend::StartupIntent::Kind::CustomPrompt, -1, args.at(++i)};
+        } else if (a.startsWith("--prompt=")) {
+            intent = {Backend::StartupIntent::Kind::CustomPrompt, -1, a.mid(9)};
+        }
+    }
+    return intent;
+}
+
 } // namespace
 
 int main(int argc, char *argv[]) {
@@ -66,6 +101,7 @@ int main(int argc, char *argv[]) {
     Theme theme;
     const QString vaultArg = parseVaultArg(rawArgs);
     Backend backend(vaultArg, {}, nullptr, &theme);
+    backend.applyStartupIntent(parseStartupIntent(rawArgs));
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);

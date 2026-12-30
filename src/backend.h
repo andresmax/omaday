@@ -78,10 +78,20 @@ class Backend : public QObject {
     Q_PROPERTY(bool importError READ importError NOTIFY importStateChanged)
 
 public:
+    struct StartupIntent {
+        enum class Kind { None, NewEntry, Gratitude, PromptIndex, RandomPrompt, CustomPrompt };
+        Kind kind = Kind::None;
+        int promptIndex = -1;
+        QString customPrompt;
+    };
+
     explicit Backend(const QString &vaultPath = {}, const QString &configPath = {},
                      Keyring *keyring = nullptr, const Theme *theme = nullptr,
                      FilePicker *filePicker = nullptr, QObject *parent = nullptr);
     ~Backend() override;
+
+    void applyStartupIntent(const StartupIntent &intent);
+    static QStringList promptCatalog();
 
     Vault *vault() { return &m_vault; }
     Keyring *keyring() { return m_keyring; }
@@ -212,6 +222,8 @@ signals:
     void focusEditorRequested();
 
 private:
+    void executeStartupIntent(const StartupIntent &intent);
+    void startEntryWithPrompt(const QString &prompt);
     void loadConfig();
     void saveConfig() const;
     void refreshEntries();
@@ -252,6 +264,7 @@ private:
     QVariantMap m_archiveMemory;
     QString m_saveState = "idle";
     QString m_errorMessage;
+    StartupIntent m_pendingStartup;
 
     // Git / GitHub sync state.
     QString m_gitRemoteUrl;

@@ -46,7 +46,7 @@ void printError(const QString &msg, bool json) {
 void printHelp() {
     std::cout << "omaday — native journal for Omarchy\n\n"
               << "Usage:\n"
-              << "  omaday [open] [--vault PATH]            Launch the desktop app\n"
+              << "  omaday [open] [--new | --gratitude | --random-prompt | --prompt TEXT] [--vault PATH]\n"
               << "  omaday status [--vault PATH] [--json]   Show vault status and streak\n"
               << "  omaday unlock [--vault PATH] [--json]   Unlock encrypted vault (reads passphrase from stdin)\n"
               << "  omaday lock [--vault PATH] [--json]     Lock vault and clear session key\n"

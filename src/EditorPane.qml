@@ -28,16 +28,22 @@ Item {
             root.loadCurrentEntryIntoEditor()
         }
         function onFocusEditorRequested() {
-            editor.cursorPosition = editor.length
-            editor.forceActiveFocus()
+            Qt.callLater(function() {
+                editor.cursorPosition = editor.length
+                editor.forceActiveFocus()
+            })
         }
     }
 
     Component.onCompleted: {
         backend.attachHighlighter(editor.textDocument)
         loadCurrentEntryIntoEditor()
-        if (!backend.locked && !backend.homeOpen)
-            editor.forceActiveFocus()
+        if (!backend.locked && !backend.homeOpen) {
+            Qt.callLater(function() {
+                editor.cursorPosition = editor.length
+                editor.forceActiveFocus()
+            })
+        }
     }
 
     ColumnLayout {

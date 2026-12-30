@@ -921,6 +921,69 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
+
+    void startupIntentStartsBlankGratitudeOrPromptEntries() {
+        QTemporaryDir dir;
+        MemoryKeyring keyring;
+
+        // 1. Blank new entry intent on unlocked vault.
+        {
+            Backend backend(dir.path() + "/v1", dir.path() + "/c1.json", &keyring);
+            backend.applyStartupIntent({Backend::StartupIntent::Kind::NewEntry, -1, {}});
+            QVERIFY(!backend.homeOpen());
+            QCOMPARE(backend.totalEntryCount(), 1);
+            QCOMPARE(backend.currentBody(), QString(""));
+        }
+
+        // 2. Gratitude intent on unlocked vault.
+        {
+            Backend backend(dir.path() + "/v2", dir.path() + "/c2.json", &keyring);
+            backend.applyStartupIntent({Backend::StartupIntent::Kind::Gratitude, -1, {}});
+            QVERIFY(!backend.homeOpen());
+            QCOMPARE(backend.totalEntryCount(), 1);
+            QCOMPARE(backend.currentBody(), QString("# What are you grateful for today?\n\n"));
+        }
+
+        // 3. Specific homepage prompt index intent.
+        {
+            Backend backend(dir.path() + "/v3", dir.path() + "/c3.json", &keyring);
+            backend.applyStartupIntent({Backend::StartupIntent::Kind::PromptIndex, 6, {}});
+            QVERIFY(!backend.homeOpen());
+            QCOMPARE(backend.totalEntryCount(), 1);
+            QCOMPARE(backend.currentBody(), "# " + Backend::promptCatalog().at(6) + "\n\n");
+        }
+
+        // 4. Random prompt intent picks from the homepage catalog (excluding gratitude index 14).
+        {
+            Backend backend(dir.path() + "/v4", dir.path() + "/c4.json", &keyring);
+            backend.applyStartupIntent({Backend::StartupIntent::Kind::RandomPrompt, -1, {}});
+            QVERIFY(!backend.homeOpen());
+            QCOMPARE(backend.totalEntryCount(), 1);
+            QVERIFY(backend.currentBody().startsWith("# "));
+            QVERIFY(backend.currentBody().endsWith("\n\n"));
+            const QString heading = backend.currentBody().mid(2, backend.currentBody().size() - 4);
+            QVERIFY(Backend::promptCatalog().contains(heading));
+            QVERIFY(heading != Backend::promptCatalog().at(14));
+        }
+
+        // 5. Encrypted vault defers startup intent until passphrase unlock, then opens the entry.
+        {
+            Backend setup(dir.path() + "/v5", dir.path() + "/c5.json", &keyring);
+            setup.vault()->setKdfParams(Crypto::KdfParams::fastForTests());
+            QVERIFY(setup.enableEncryption("open-journal"));
+        }
+        {
+            Backend backend(dir.path() + "/v5", dir.path() + "/c5.json", &keyring);
+            QVERIFY(backend.locked());
+            backend.applyStartupIntent({Backend::StartupIntent::Kind::Gratitude, -1, {}});
+            QCOMPARE(backend.totalEntryCount(), 0);
+            QVERIFY(backend.unlockVault("open-journal"));
+            QVERIFY(!backend.locked());
+            QVERIFY(!backend.homeOpen());
+            QCOMPARE(backend.totalEntryCount(), 1);
+            QCOMPARE(backend.currentBody(), QString("# What are you grateful for today?\n\n"));
+        }
+    }
 };
 
 QTEST_MAIN(OmadayTests)

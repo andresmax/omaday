@@ -294,8 +294,8 @@ QString Backend::homeDateText() const {
     return QLocale().toString(QDate::currentDate(), "dddd, MMMM d");
 }
 
-QString Backend::currentPrompt() const {
-    const QStringList prompts = {
+QStringList Backend::promptCatalog() {
+    return {
         tr("What stood out about today?"),
         tr("What felt heavier than it needed to lately?"),
         tr("What is something you changed your mind about recently?"),
@@ -313,21 +313,31 @@ QString Backend::currentPrompt() const {
         tr("What are you grateful for right now?"),
         tr("What is one thing you want to simplify?")
     };
+}
+
+QString Backend::currentPrompt() const {
+    const QStringList prompts = promptCatalog();
     const int idx = ((m_promptIndex % prompts.size()) + prompts.size()) % prompts.size();
     return prompts.at(idx);
 }
 
 void Backend::shufflePrompt() {
-    m_promptIndex = (m_promptIndex + 1) % 16;
+    const int count = promptCatalog().size();
+    m_promptIndex = (m_promptIndex + 1) % count;
     emit homeChanged();
 }
 
-void Backend::startEntryFromPrompt() {
+void Backend::startEntryWithPrompt(const QString &prompt) {
     if (m_vault.isLocked())
         return;
+    const QString cleaned = prompt.trimmed();
+    if (cleaned.isEmpty()) {
+        newEntry();
+        return;
+    }
     flushPendingSave();
     QString err;
-    const QString body = "# " + currentPrompt() + "\n\n";
+    const QString body = "# " + cleaned + "\n\n";
     const Entry created = m_vault.createEntry(body, {}, {}, {}, &err);
     if (created.id.isEmpty()) {
         setError(err);
@@ -343,6 +353,54 @@ void Backend::startEntryFromPrompt() {
     emit selectionChanged();
     emit currentStatsChanged();
     emit focusEditorRequested();
+}
+
+void Backend::startEntryFromPrompt() {
+    startEntryWithPrompt(currentPrompt());
+}
+
+void Backend::applyStartupIntent(const StartupIntent &intent) {
+    if (intent.kind == StartupIntent::Kind::None)
+        return;
+    if (m_vault.isLocked()) {
+        m_pendingStartup = intent;
+        return;
+    }
+    executeStartupIntent(intent);
+}
+
+void Backend::executeStartupIntent(const StartupIntent &intent) {
+    const QStringList prompts = promptCatalog();
+    switch (intent.kind) {
+    case StartupIntent::Kind::None:
+        return;
+    case StartupIntent::Kind::NewEntry:
+        newEntry();
+        return;
+    case StartupIntent::Kind::Gratitude:
+        startEntryWithPrompt(tr("What are you grateful for today?"));
+        return;
+    case StartupIntent::Kind::PromptIndex: {
+        const int idx = ((intent.promptIndex % prompts.size()) + prompts.size()) % prompts.size();
+        startEntryWithPrompt(prompts.at(idx));
+        return;
+    }
+    case StartupIntent::Kind::RandomPrompt: {
+        // Pick from the homepage prompt list, skipping the gratitude prompt at index 14.
+        QList<int> indices;
+        indices.reserve(prompts.size());
+        for (int i = 0; i < prompts.size(); ++i) {
+            if (i != 14)
+                indices.append(i);
+        }
+        const int chosen = indices.at(QRandomGenerator::global()->bounded(indices.size()));
+        startEntryWithPrompt(prompts.at(chosen));
+        return;
+    }
+    case StartupIntent::Kind::CustomPrompt:
+        startEntryWithPrompt(intent.customPrompt);
+        return;
+    }
 }
 
 void Backend::shuffleArchiveMemory() {
@@ -838,7 +896,13 @@ bool Backend::unlockVault(const QString &passphrase) {
     clearError();
     m_homeOpen = true;
     refreshEntries();
-    emit homeChanged();
+    if (m_pendingStartup.kind != StartupIntent::Kind::None) {
+        const StartupIntent pending = m_pendingStartup;
+        m_pendingStartup = {};
+        executeStartupIntent(pending);
+    } else {
+        emit homeChanged();
+    }
     return true;
 }
 

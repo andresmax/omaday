@@ -4,14 +4,14 @@
   "name": "Omaday",
   "version": "0.1.0",
   "author": "max",
-  "description": "Quick-capture journal entries from the Omarchy bar",
+  "description": "Journaling prompts and quick entry launcher for the Omarchy bar",
   "kinds": ["bar-widget"],
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
     "displayName": "Omaday",
-    "description": "Quick-capture journal entries from the Omarchy bar",
+    "description": "Journaling prompts and quick entry launcher for the Omarchy bar",
     "category": "Tools",
     "allowMultiple": false,
     "defaultSection": "right"

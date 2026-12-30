@@ -12,7 +12,7 @@ A fast, native, open-source journal for [Omarchy](https://omarchy.org) — inspi
 - **Optional password encryption** — Client-side vault encryption using `libsodium` (`Argon2id` + `XChaCha20-Poly1305`). Filenames are UUIDs so titles, dates, and tags never leak, and opening Omaday always prompts for your passphrase when encryption is enabled.
 - **Simple sync** — Point your vault at any synced folder (Dropbox, Syncthing, Nextcloud) or connect a private GitHub repository (`omaday-vault`) in one click via `gh` CLI (or any Git remote).
 - **Day One migration** — Import Day One `.json` or `.zip` exports right from Settings → Import (or via the CLI) with automatic deduplication.
-- **Omarchy top-bar plugin (`max.omaday`)** — Adds a subtle journal icon to your bar. Left-click opens a minimal quick-entry popup; right-click opens the full app.
+- **Omarchy top-bar plugin (`max.omaday`)** — Adds a subtle journal icon to your bar. Left-click opens a journaling prompt launcher (blank entry, daily gratitude, or a shuffleable random prompt); right-click opens the full app.
 - **Headless CLI** — Scriptable commands (`status`, `quick`, `list`, `import dayone`, `sync`, `unlock`, `lock`) with `--json` output.
 
 ## Install
