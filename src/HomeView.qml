@@ -56,8 +56,8 @@ Item {
                                 return backend.homeDateText
                             }
                             font.family: theme.monoFont
-                            font.pixelSize: theme.headingSize + 2
-                            font.weight: Font.Medium
+                            font.pixelSize: Math.round((theme.textSize + 2) * 1.5)
+                            font.weight: Font.Bold
                             color: theme.foreground
                             wrapMode: Text.Wrap
                         }
