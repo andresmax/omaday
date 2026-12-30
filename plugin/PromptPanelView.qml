@@ -161,7 +161,7 @@ PanelKeyCatcher {
 
       Item {
         width: parent.width
-        implicitHeight: Math.max(eyebrowLbl.implicitHeight, card.showShuffle ? shuffleBtn.implicitHeight : arrowLbl.implicitHeight)
+        implicitHeight: eyebrowLbl.implicitHeight
 
         Text {
           id: eyebrowLbl
@@ -196,7 +196,8 @@ PanelKeyCatcher {
           z: 2
           visible: card.showShuffle
           anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
+          anchors.rightMargin: -Math.round((width - Style.font.caption) / 2)
+          anchors.verticalCenter: eyebrowLbl.verticalCenter
           iconText: "󰑐"
           tooltipText: root.strings.t("action.anotherPrompt")
           foreground: root.muted
