@@ -249,6 +249,7 @@ private:
     QString m_selectedId;
     Entry m_current;
     bool m_dirty = false;
+    bool m_savingCurrent = false;
     QTimer m_saveDebounce;
 
     QString m_searchQuery;

@@ -570,7 +570,7 @@ void Backend::refreshEntries() {
         m_selectedId.clear();
         m_current = Entry{};
     } else if (!m_selectedId.isEmpty() && m_vault.hasEntry(m_selectedId)) {
-        if (!m_dirty) {
+        if (!m_dirty && !m_savingCurrent) {
             const Entry disk = m_vault.entry(m_selectedId);
             if (disk.updated != m_current.updated || disk.body != m_current.body
                 || disk.location != m_current.location || disk.tags != m_current.tags) {
@@ -868,8 +868,11 @@ void Backend::commitCurrentSave() {
         return;
     m_saveDebounce.stop();
     m_dirty = false;
+    m_savingCurrent = true;
     QString err;
-    if (!m_vault.saveEntry(m_current, &err)) {
+    const bool ok = m_vault.saveEntry(m_current, &err);
+    m_savingCurrent = false;
+    if (!ok) {
         setError(err);
         m_saveState = "error";
         emit saveStateChanged();

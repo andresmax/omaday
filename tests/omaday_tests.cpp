@@ -858,6 +858,132 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
     }
 
+    void longPostEditorKeepsCursorVisibleAndPinsScrollBarToEdge() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        MemoryKeyring keyring;
+        Backend backend(dir.path() + "/vault", dir.path() + "/config.json", &keyring, &theme);
+
+        // Seed a second entry so we can verify switching resets scroll position.
+        const Entry other = backend.vault()->createEntry("# Other entry\n\nShort note.");
+        QVERIFY(!other.id.isEmpty());
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1280, 620);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        // Start a new entry via Ctrl+N and verify editor gets focus.
+        QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
+        QTRY_VERIFY(!backend.homeOpen());
+
+        auto *editorPane = item(window->contentItem(), "editorPane");
+        auto *editorFlick = item(window->contentItem(), "editorFlick");
+        auto *editorScrollBar = item(window->contentItem(), "editorScrollBar");
+        auto *editor = item(window->contentItem(), "editor");
+        QVERIFY(editorPane && editorFlick && editorScrollBar && editor);
+        QTRY_VERIFY(editor->hasActiveFocus());
+
+        // Short post: scrollbar stays hidden and Flickable spans the full editor pane.
+        QTRY_COMPARE(qRound(editorFlick->width()), qRound(editorPane->width()));
+        QVERIFY(!editorScrollBar->isVisible());
+
+        // Fill the entry with enough lines to overflow the viewport, then type more lines.
+        QStringList seedLines;
+        seedLines << "# Long journal entry";
+        for (int i = 1; i <= 40; ++i)
+            seedLines << QString("Line %1 of a long entry that keeps flowing past the bottom edge.").arg(i);
+        editor->setProperty("text", seedLines.join('\n'));
+        editor->setProperty("cursorPosition", editor->property("length").toInt());
+
+        auto typeText = [&](const QByteArray &chars) {
+            for (const char ch : chars)
+                QTest::keyClick(window, ch);
+        };
+
+        for (int i = 0; i < 6; ++i) {
+            QTest::keyClick(window, Qt::Key_Return);
+            typeText(QString("Typed line %1").arg(i + 1).toLatin1());
+        }
+
+        // Viewport must scroll down automatically and keep the cursor comfortably above the bottom.
+        QTRY_VERIFY(editorFlick->property("contentHeight").toReal() > editorFlick->height());
+        QTRY_VERIFY(editorFlick->property("contentY").toReal() > 100.0);
+
+        auto assertCursorVisible = [&]() {
+            const qreal contentY = editorFlick->property("contentY").toReal();
+            const qreal viewH = editorFlick->height();
+            const QRectF cur = editor->property("cursorRectangle").toRectF();
+            QVERIFY2(cur.top() >= contentY, qPrintable(QString("cursor top %1 < contentY %2").arg(cur.top()).arg(contentY)));
+            QVERIFY2(cur.bottom() <= contentY + viewH - 20.0,
+                     qPrintable(QString("cursor bottom %1 too close to viewport bottom %2").arg(cur.bottom()).arg(contentY + viewH)));
+        };
+        assertCursorVisible();
+
+        // Scrollbar must sit at the outer right edge of the editor pane, not next to the 680px text column.
+        QVERIFY(editorScrollBar->isVisible());
+        const qreal barRight = editorScrollBar->x() + editorScrollBar->width();
+        QVERIFY2(barRight >= editorFlick->width() - 2.0,
+                 qPrintable(QString("scrollbar right %1 not at pane edge %2").arg(barRight).arg(editorFlick->width())));
+        const qreal textRight = editor->property("leftPadding").toReal() + 680.0;
+        QVERIFY2(editorScrollBar->x() > textRight + 20.0,
+                 qPrintable(QString("scrollbar x %1 overlaps text column right %2").arg(editorScrollBar->x()).arg(textRight)));
+
+        // Wait past the 400ms autosave debounce: cursor and scroll position must stay put.
+        const qreal savedContentY = editorFlick->property("contentY").toReal();
+        const int savedCursorPos = editor->property("cursorPosition").toInt();
+        QTest::qWait(550);
+        QCOMPARE(backend.saveState(), QString("saved"));
+        QCOMPARE(editor->property("cursorPosition").toInt(), savedCursorPos);
+        QVERIFY(qAbs(editorFlick->property("contentY").toReal() - savedContentY) < 1.0);
+
+        // Manual scroll to top stays put until typing resumes, then typing brings cursor back in view.
+        editorFlick->setProperty("contentY", 0.0);
+        QTest::qWait(50);
+        QCOMPARE(editorFlick->property("contentY").toReal(), 0.0);
+        typeText(" still typing");
+        QTRY_VERIFY(editorFlick->property("contentY").toReal() > 100.0);
+        assertCursorVisible();
+
+        // PageUp scrolls up predictably.
+        const qreal beforePageUp = editorFlick->property("contentY").toReal();
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QTRY_VERIFY(editorFlick->property("contentY").toReal() < beforePageUp - 50.0);
+
+        // Dragging the right-edge scrollbar down from top moves contentY directly and smoothly.
+        editorFlick->setProperty("contentY", 0.0);
+        QTest::qWait(30);
+        const QPointF barTopScene = editorScrollBar->mapToScene(QPointF(editorScrollBar->width() / 2.0, 24.0));
+        const QPointF barBottomScene = editorScrollBar->mapToScene(
+            QPointF(editorScrollBar->width() / 2.0, editorScrollBar->height() - 24.0));
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, barTopScene.toPoint());
+        QTest::mouseMove(window, barBottomScene.toPoint());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, barBottomScene.toPoint());
+        QTRY_VERIFY(editorFlick->property("contentY").toReal() > 100.0);
+
+        // Switching to another entry resets scroll back to top.
+        backend.selectEntry(other.id);
+        QTRY_COMPARE(editorFlick->property("contentY").toReal(), 0.0);
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
     void lockedWindowFocusesPassphraseFieldOnLaunch() {
         QTemporaryDir dir;
         Translator translator(dir.path() + "/language");
