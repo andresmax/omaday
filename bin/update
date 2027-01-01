@@ -10,6 +10,21 @@ git -C "$root" pull --ff-only
 "$root/bin/test"
 cmake --install "$root/build" --prefix "$prefix"
 
+if command -v omarchy-theme-set-icons >/dev/null 2>&1; then
+  mkdir -p "$HOME/.config/omarchy/icons/papercraft" \
+           "$HOME/.config/omarchy/icons/arcade" \
+           "$HOME/.config/omarchy/icons/original"
+  cp "$root/share/icons/papercraft/omaday.svg.tpl" "$HOME/.config/omarchy/icons/papercraft/omaday.svg.tpl"
+  cp "$root/share/icons/arcade/omaday.svg.tpl" "$HOME/.config/omarchy/icons/arcade/omaday.svg.tpl"
+  cp "$root/share/omaday.svg" "$HOME/.config/omarchy/icons/original/omaday.svg"
+
+  user_icon="$HOME/.local/share/icons/hicolor/scalable/apps/omaday.svg"
+  if [[ -f "$user_icon" && ! -L "$user_icon" ]]; then
+    rm -f "$user_icon"
+  fi
+  omarchy-theme-set-icons
+fi
+
 plugin_dir="$HOME/.config/omarchy/plugins/max.omaday"
 if [[ -d "$plugin_dir" ]]; then
   rm -rf "$plugin_dir"

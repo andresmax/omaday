@@ -1,8 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="8" y="6" width="48" height="52" rx="8" fill="#18181b" stroke="#FFD60A" stroke-width="3"/>
-  <path d="M18 6v52" stroke="#FFD60A" stroke-width="2.5" opacity="0.45"/>
-  <path d="M40 6v20l5-4 5 4V6" fill="#FFD60A"/>
-  <line x1="25" y1="34" x2="47" y2="34" stroke="#e6e6e9" stroke-width="2.5" stroke-linecap="round"/>
-  <line x1="25" y1="42" x2="43" y2="42" stroke="#e6e6e9" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
-  <line x1="25" y1="50" x2="37" y2="50" stroke="#e6e6e9" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Omaday</title>
+  <desc>A bound Moleskine-style journal seen from the front: a dark cover with a subtle spine, pale pages peeking out the right edge, and a vertical elastic band in the highlight, each piece with a hard shadow.</desc>
+  <g transform="translate(256 256) scale(1.2) translate(-256 -256)">
+    <!-- Peeking pale page block with a subtle fore-edge groove. -->
+    <rect x="148" y="102" width="268" height="308" rx="18" fill="#0e0e14" transform="translate(0 8)"/>
+    <rect x="148" y="102" width="268" height="308" rx="18" fill="#c0caf5"/>
+    <rect x="394" y="136" width="10" height="240" rx="5" fill="#565f89" opacity=".28"/>
+    <!-- Matte hardcover with tighter corners on the spine and rounder corners on the fore-edge. -->
+    <path d="M110 86H362Q388 86 388 112V400Q388 426 362 426H110Q96 426 96 412V100Q96 86 110 86Z" fill="#0e0e14" transform="translate(0 8)"/>
+    <path d="M110 86H362Q388 86 388 112V400Q388 426 362 426H110Q96 426 96 412V100Q96 86 110 86Z" fill="#1a1b26" stroke="#414868" stroke-width="5"/>
+    <!-- Subtle spine strip and binding crease. -->
+    <path d="M110 88H150V424H110Q98 424 98 412V100Q98 88 110 88Z" fill="#414868" opacity=".45"/>
+    <rect x="150" y="88" width="6" height="336" fill="#0e0e14" opacity=".25"/>
+    <!-- Vertical elastic band overhanging the top and bottom edges. -->
+    <rect x="314" y="76" width="34" height="360" rx="12" fill="#0e0e14" transform="translate(0 6)"/>
+    <rect x="314" y="76" width="34" height="360" rx="12" fill="#bb9af7"/>
+    <rect x="328" y="218" width="6" height="76" rx="3" fill="#0e0e14" opacity=".32"/>
+  </g>
 </svg>

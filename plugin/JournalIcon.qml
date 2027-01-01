@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Minimal journal icon drawn on a 14x14 pixel grid with an optional today dot.
+// Minimal Moleskine journal icon drawn on a 14x14 pixel grid to match the C2
+// app icon: bound cover with spine, overhanging elastic strap, peeking pages,
+// and an optional today dot.
 Item {
   id: root
 
@@ -21,11 +23,27 @@ Item {
       fillRule: ShapePath.OddEvenFill
       strokeWidth: -1
       PathSvg {
-        // Book outline with spine crease and inner cutout + bookmark ribbon.
-        path: "M2.5 1 H11.5 Q12.5 1 12.5 2 V12 Q12.5 13 11.5 13 H2.5 Q1.5 13 1.5 12 V2 Q1.5 1 2.5 1 Z"
-          + " M4.5 2.4 V11.6 H11.1 V2.4 H10 V6.2 L8.7 5.2 L7.4 6.2 V2.4 Z"
-          + " M5.8 7.8 H9.8 V8.8 H5.8 Z"
-          + " M5.8 9.8 H8.6 V10.8 H5.8 Z"
+        // Bound hardcover with a solid spine and clean blank cover cutout.
+        path: "M2.3 1.4 H9.1 Q10.5 1.4 10.5 2.8 V11.2 Q10.5 12.6 9.1 12.6 H2.3 Q1.5 12.6 1.5 11.8 V2.2 Q1.5 1.4 2.3 1.4 Z"
+          + " M3.5 2.7 V11.3 H8.0 V2.7 Z"
+      }
+    }
+
+    ShapePath {
+      fillColor: root.color
+      strokeWidth: -1
+      PathSvg {
+        // Vertical elastic strap overhanging the top and bottom cover edges.
+        path: "M8.65 0.5 H8.85 Q9.5 0.5 9.5 1.15 V12.85 Q9.5 13.5 8.85 13.5 H8.65 Q8.0 13.5 8.0 12.85 V1.15 Q8.0 0.5 8.65 0.5 Z"
+      }
+    }
+
+    ShapePath {
+      fillColor: root.color
+      strokeWidth: -1
+      PathSvg {
+        // Peeking page block along the right fore-edge.
+        path: "M11.4 2.6 H11.65 Q12.5 2.6 12.5 3.45 V10.55 Q12.5 11.4 11.65 11.4 H11.4 Z"
       }
     }
   }
