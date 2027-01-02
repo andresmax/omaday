@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.andresmax.omaday",
   "name": "Omaday",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "Andres Max",
   "license": "MIT",
   "description": "Journaling prompts and quick entry launcher for the Omarchy bar",

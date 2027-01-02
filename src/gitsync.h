@@ -39,12 +39,25 @@ public:
     // Bidirectional sync: commit local changes, pull/rebase remote, push, reload vault.
     void startSync(Vault *vault, const QString &remoteUrl);
 
+    // Extracts "owner/repo" when remoteUrl points at github.com; empty otherwise.
+    static QString parseGitHubRepoSlug(const QString &remoteUrl);
+
+    // Overrides `gh` lookup for unit tests (empty uses PATH).
+    void setGhExecutableForTest(const QString &path) { m_ghOverride = path; }
+
 signals:
     void ghAuthChecked(bool available, const QString &username);
     void githubConnected(bool ok, const QString &remoteUrl, const QString &error);
     void finished(bool ok, const QString &lastSyncedIso, const QString &error);
 
 private:
+    enum class RepoVisibilityStatus {
+        PrivateConfirmed,
+        NotPrivate,
+        NotFound,
+        Unconfirmed,
+    };
+
     struct Step {
         QString program;
         QStringList args;
@@ -53,6 +66,9 @@ private:
         std::function<void(int exitCode, const QString &stdoutText, const QString &stderrText)> onDone;
     };
 
+    QString findGhExecutable() const;
+    void verifyGitHubRepoPrivate(const QString &gh, const QString &fullRepo, const QString &workDir,
+                                 std::function<void(RepoVisibilityStatus, const QString &, const QString &)> callback);
     void runProcess(const QString &program, const QStringList &args, const QString &workDir,
                     std::function<void(int, const QString &, const QString &)> callback);
     void ensureGitRepoAndRemote(Vault *vault, const QString &remoteUrl,
@@ -63,4 +79,5 @@ private:
     Vault *m_vault = nullptr;
     std::unique_ptr<QEventLoopLocker> m_locker;
     QProcess *m_activeProcess = nullptr;
+    QString m_ghOverride;
 };

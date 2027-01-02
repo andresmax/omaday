@@ -586,6 +586,182 @@ private slots:
         QCOMPARE(backend.totalEntryCount(), 2);
     }
 
+    void gitHubSyncRequiresConfirmedPrivateVisibility() {
+        QCOMPARE(GitSync::parseGitHubRepoSlug("https://github.com/alice/omaday-vault.git"),
+                 QString("alice/omaday-vault"));
+        QCOMPARE(GitSync::parseGitHubRepoSlug("https://github.com/alice/omaday-vault/"),
+                 QString("alice/omaday-vault"));
+        QCOMPARE(GitSync::parseGitHubRepoSlug("git@github.com:alice/omaday-vault.git"),
+                 QString("alice/omaday-vault"));
+        QCOMPARE(GitSync::parseGitHubRepoSlug("ssh://git@github.com/alice/omaday-vault.git"),
+                 QString("alice/omaday-vault"));
+        QCOMPARE(GitSync::parseGitHubRepoSlug("https://gitlab.com/alice/omaday-vault.git"),
+                 QString());
+        QCOMPARE(GitSync::parseGitHubRepoSlug("/tmp/local-bare-remote.git"),
+                 QString());
+
+        QTemporaryDir dir;
+        auto makeFakeGh = [&](const QString &name, const QByteArray &scriptBody) -> QString {
+            const QString path = dir.filePath(name);
+            if (!write(path, "#!/bin/bash\nset -euo pipefail\n" + scriptBody))
+                return {};
+            if (!QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner))
+                return {};
+            return path;
+        };
+
+        auto runConnectGitHub = [](Vault &v, const QString &ghPath, QString *outUrl, QString *outErr) {
+            GitSync syncer;
+            syncer.setGhExecutableForTest(ghPath);
+            QEventLoop loop;
+            bool ok = false;
+            connect(&syncer, &GitSync::githubConnected, &loop, [&](bool cOk, const QString &url, const QString &err) {
+                ok = cOk;
+                if (outUrl) *outUrl = url;
+                if (outErr) *outErr = err;
+                loop.quit();
+            });
+            syncer.connectGitHub(&v, "omaday-vault");
+            loop.exec();
+            return ok;
+        };
+
+        auto runConnectRemote = [](Vault &v, const QString &ghPath, const QString &remote, QString *outErr) {
+            GitSync syncer;
+            syncer.setGhExecutableForTest(ghPath);
+            QEventLoop loop;
+            bool ok = false;
+            connect(&syncer, &GitSync::githubConnected, &loop, [&](bool cOk, const QString &, const QString &err) {
+                ok = cOk;
+                if (outErr) *outErr = err;
+                loop.quit();
+            });
+            syncer.connectRemote(&v, remote);
+            loop.exec();
+            return ok;
+        };
+
+        auto runStartSync = [](Vault &v, const QString &ghPath, const QString &remote, QString *outErr) {
+            GitSync syncer;
+            syncer.setGhExecutableForTest(ghPath);
+            QEventLoop loop;
+            bool ok = false;
+            connect(&syncer, &GitSync::finished, &loop, [&](bool sOk, const QString &, const QString &err) {
+                ok = sOk;
+                if (outErr) *outErr = err;
+                loop.quit();
+            });
+            syncer.startSync(&v, remote);
+            loop.exec();
+            return ok;
+        };
+
+        // 1. Existing PUBLIC repo must be rejected without creating .git or configuring origin.
+        const QString ghPublic = makeFakeGh(
+            "gh-public",
+            "if [ \"$1\" = \"api\" ]; then echo \"alice\"; exit 0; fi\n"
+            "if [ \"$1\" = \"repo\" ] && [ \"$2\" = \"view\" ]; then\n"
+            "  printf '%s\\n' '{\"url\":\"https://github.com/alice/omaday-vault\",\"isPrivate\":false,\"visibility\":\"PUBLIC\"}'\n"
+            "  exit 0\n"
+            "fi\n"
+            "exit 99\n");
+        QVERIFY(!ghPublic.isEmpty());
+        MemoryKeyring kr;
+        Vault vaultPub(&kr);
+        vaultPub.setWatchDirectory(false);
+        QVERIFY(vaultPub.open(dir.filePath("vault-pub")));
+        QString url, err;
+        QVERIFY(!runConnectGitHub(vaultPub, ghPublic, &url, &err));
+        QVERIFY2(err.contains("non-private", Qt::CaseInsensitive), qPrintable(err));
+        QVERIFY(!QFileInfo::exists(vaultPub.directory() + "/.git"));
+
+        // Direct remote connect and startSync must also refuse a public GitHub repo before pushing.
+        QVERIFY(!runConnectRemote(vaultPub, ghPublic, "https://github.com/alice/omaday-vault.git", &err));
+        QVERIFY2(err.contains("non-private", Qt::CaseInsensitive), qPrintable(err));
+        QVERIFY(!runStartSync(vaultPub, ghPublic, "https://github.com/alice/omaday-vault.git", &err));
+        QVERIFY2(err.contains("non-private", Qt::CaseInsensitive), qPrintable(err));
+        QVERIFY(!QFileInfo::exists(vaultPub.directory() + "/.git"));
+
+        // 2. Missing/unparseable visibility metadata must fail closed.
+        const QString ghUnconfirmed = makeFakeGh(
+            "gh-unconfirmed",
+            "if [ \"$1\" = \"api\" ]; then echo \"alice\"; exit 0; fi\n"
+            "if [ \"$1\" = \"repo\" ] && [ \"$2\" = \"view\" ]; then\n"
+            "  printf '%s\\n' '{\"url\":\"https://github.com/alice/omaday-vault\"}'\n"
+            "  exit 0\n"
+            "fi\n"
+            "exit 99\n");
+        QVERIFY(!ghUnconfirmed.isEmpty());
+        QVERIFY(!runConnectGitHub(vaultPub, ghUnconfirmed, &url, &err));
+        QVERIFY2(err.contains("Could not confirm private visibility", Qt::CaseInsensitive), qPrintable(err));
+        QVERIFY(!QFileInfo::exists(vaultPub.directory() + "/.git"));
+
+        // 3. Non-404 gh repo view failure must stop rather than falling through to gh repo create.
+        const QString createMarker = dir.filePath("unexpected-create");
+        const QString ghNetErr = makeFakeGh(
+            "gh-neterr",
+            "if [ \"$1\" = \"api\" ]; then echo \"alice\"; exit 0; fi\n"
+            "if [ \"$1\" = \"repo\" ] && [ \"$2\" = \"view\" ]; then\n"
+            "  echo \"error connecting to api.github.com\" >&2\n"
+            "  exit 1\n"
+            "fi\n"
+            "if [ \"$1\" = \"repo\" ] && [ \"$2\" = \"create\" ]; then\n"
+            "  touch \"" + createMarker.toUtf8() + "\"\n"
+            "  exit 0\n"
+            "fi\n"
+            "exit 99\n");
+        QVERIFY(!ghNetErr.isEmpty());
+        QVERIFY(!runConnectGitHub(vaultPub, ghNetErr, &url, &err));
+        QVERIFY2(err.contains("Could not confirm private visibility", Qt::CaseInsensitive), qPrintable(err));
+        QVERIFY(!QFileInfo::exists(createMarker));
+
+        // 4. Existing PRIVATE repo is accepted and configures origin.
+        const QString ghPrivate = makeFakeGh(
+            "gh-private",
+            "if [ \"$1\" = \"api\" ]; then echo \"alice\"; exit 0; fi\n"
+            "if [ \"$1\" = \"repo\" ] && [ \"$2\" = \"view\" ]; then\n"
+            "  printf '%s\\n' '{\"url\":\"https://github.com/alice/omaday-vault\",\"isPrivate\":true,\"visibility\":\"PRIVATE\"}'\n"
+            "  exit 0\n"
+            "fi\n"
+            "exit 99\n");
+        QVERIFY(!ghPrivate.isEmpty());
+        Vault vaultPriv(&kr);
+        vaultPriv.setWatchDirectory(false);
+        QVERIFY(vaultPriv.open(dir.filePath("vault-priv")));
+        QVERIFY2(runConnectGitHub(vaultPriv, ghPrivate, &url, &err), qPrintable(err));
+        QCOMPARE(url, QString("https://github.com/alice/omaday-vault.git"));
+        QVERIFY(QFileInfo::exists(vaultPriv.directory() + "/.git"));
+
+        // 5. Explicit 404 creates a private repo and confirms private visibility before configuring origin.
+        const QString createdState = dir.filePath("created-state");
+        const QString ghCreate = makeFakeGh(
+            "gh-create",
+            "STATE=\"" + createdState.toUtf8() + "\"\n"
+            "if [ \"$1\" = \"api\" ]; then echo \"alice\"; exit 0; fi\n"
+            "if [ \"$1\" = \"repo\" ] && [ \"$2\" = \"view\" ]; then\n"
+            "  if [ -f \"$STATE\" ]; then\n"
+            "    printf '%s\\n' '{\"url\":\"https://github.com/alice/omaday-vault\",\"isPrivate\":true,\"visibility\":\"PRIVATE\"}'\n"
+            "    exit 0\n"
+            "  fi\n"
+            "  echo \"GraphQL: Could not resolve to a Repository with the name 'alice/omaday-vault'.\" >&2\n"
+            "  exit 1\n"
+            "fi\n"
+            "if [ \"$1\" = \"repo\" ] && [ \"$2\" = \"create\" ]; then\n"
+            "  case \"$*\" in *--private*) ;; *) exit 2 ;; esac\n"
+            "  touch \"$STATE\"\n"
+            "  echo \"https://github.com/alice/omaday-vault\"\n"
+            "  exit 0\n"
+            "fi\n"
+            "exit 99\n");
+        QVERIFY(!ghCreate.isEmpty());
+        Vault vaultNew(&kr);
+        vaultNew.setWatchDirectory(false);
+        QVERIFY(vaultNew.open(dir.filePath("vault-new")));
+        QVERIFY2(runConnectGitHub(vaultNew, ghCreate, &url, &err), qPrintable(err));
+        QCOMPARE(url, QString("https://github.com/alice/omaday-vault.git"));
+        QVERIFY(QFileInfo::exists(createdState));
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());

@@ -4,8 +4,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QUrl>
 
 namespace {
 
@@ -30,7 +34,119 @@ QString firstErrorLine(const QString &stderrText, const QString &fallback) {
     return fallback;
 }
 
+bool isNotFoundError(const QString &stderrText) {
+    return stderrText.contains(QStringLiteral("Could not resolve to a Repository"), Qt::CaseInsensitive)
+        || stderrText.contains(QStringLiteral("HTTP 404"), Qt::CaseInsensitive)
+        || stderrText.contains(QStringLiteral("not found"), Qt::CaseInsensitive);
+}
+
+bool isValidGitHubSegment(const QString &segment) {
+    static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9._-]+$"));
+    return !segment.isEmpty() && segment != QStringLiteral(".") && segment != QStringLiteral("..")
+        && re.match(segment).hasMatch();
+}
+
 } // namespace
+
+QString GitSync::parseGitHubRepoSlug(const QString &remoteUrl) {
+    const QString trimmed = remoteUrl.trimmed();
+    if (trimmed.isEmpty())
+        return {};
+
+    QString path;
+    // SCP-like SSH syntax: git@github.com:owner/repo(.git)
+    static const QRegularExpression scpRe(
+        QStringLiteral("^(?:[^@\\s]+@)?(?:www\\.)?github\\.com:(.+)$"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (const auto m = scpRe.match(trimmed); m.hasMatch()) {
+        path = m.captured(1);
+    } else {
+        const QUrl url(trimmed);
+        const QString scheme = url.scheme().toLower();
+        const QString host = url.host().toLower();
+        if ((scheme == QStringLiteral("https") || scheme == QStringLiteral("http")
+             || scheme == QStringLiteral("ssh") || scheme == QStringLiteral("git"))
+            && (host == QStringLiteral("github.com") || host == QStringLiteral("www.github.com"))) {
+            path = url.path();
+        } else {
+            return {};
+        }
+    }
+
+    while (path.startsWith('/'))
+        path.remove(0, 1);
+    while (path.endsWith('/'))
+        path.chop(1);
+
+    const QStringList parts = path.split('/', Qt::SkipEmptyParts);
+    if (parts.size() != 2)
+        return {};
+
+    const QString owner = parts.at(0);
+    QString repo = parts.at(1);
+    if (repo.endsWith(QStringLiteral(".git"), Qt::CaseInsensitive))
+        repo.chop(4);
+
+    if (!isValidGitHubSegment(owner) || !isValidGitHubSegment(repo))
+        return {};
+    return owner + QLatin1Char('/') + repo;
+}
+
+QString GitSync::findGhExecutable() const {
+    if (!m_ghOverride.isEmpty())
+        return m_ghOverride;
+    return QStandardPaths::findExecutable("gh");
+}
+
+void GitSync::verifyGitHubRepoPrivate(
+    const QString &gh, const QString &fullRepo, const QString &workDir,
+    std::function<void(RepoVisibilityStatus, const QString &, const QString &)> callback) {
+    runProcess(gh, {"repo", "view", fullRepo, "--json", "url,isPrivate,visibility"}, workDir,
+               [fullRepo, callback](int code, const QString &out, const QString &err) {
+                   if (code != 0) {
+                       if (isNotFoundError(err)) {
+                           callback(RepoVisibilityStatus::NotFound, {},
+                                    QStringLiteral("GitHub repository '%1' was not found.").arg(fullRepo));
+                       } else {
+                           callback(RepoVisibilityStatus::Unconfirmed, {},
+                                    QStringLiteral("Could not confirm private visibility for GitHub repository '%1': %2")
+                                        .arg(fullRepo, firstErrorLine(err, QStringLiteral("gh repo view failed."))));
+                       }
+                       return;
+                   }
+
+                   QJsonParseError parseErr;
+                   const QJsonDocument doc = QJsonDocument::fromJson(out.toUtf8(), &parseErr);
+                   if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
+                       callback(RepoVisibilityStatus::Unconfirmed, {},
+                                QStringLiteral("Could not confirm private visibility for GitHub repository '%1' (invalid metadata).")
+                                    .arg(fullRepo));
+                       return;
+                   }
+
+                   const QJsonObject obj = doc.object();
+                   const QJsonValue urlVal = obj.value(QStringLiteral("url"));
+                   const QJsonValue privVal = obj.value(QStringLiteral("isPrivate"));
+                   const QJsonValue visVal = obj.value(QStringLiteral("visibility"));
+                   const QString url = urlVal.isString() ? urlVal.toString().trimmed() : QString();
+                   const QString visibility = visVal.isString() ? visVal.toString().trimmed() : QString();
+                   if (url.isEmpty() || !privVal.isBool() || visibility.isEmpty()) {
+                       callback(RepoVisibilityStatus::Unconfirmed, {},
+                                QStringLiteral("Could not confirm private visibility for GitHub repository '%1' (missing visibility fields).")
+                                    .arg(fullRepo));
+                       return;
+                   }
+
+                   if (!privVal.toBool() || visibility.compare(QStringLiteral("PRIVATE"), Qt::CaseInsensitive) != 0) {
+                       callback(RepoVisibilityStatus::NotPrivate, url,
+                                QStringLiteral("Refusing to use non-private GitHub repository '%1' (visibility: %2). Make it private or choose another repository before syncing.")
+                                    .arg(fullRepo, visibility));
+                       return;
+                   }
+
+                   callback(RepoVisibilityStatus::PrivateConfirmed, url, {});
+               });
+}
 
 GitSync::GitSync(QObject *parent) : QObject(parent) {}
 
@@ -76,7 +192,7 @@ void GitSync::runProcess(const QString &program, const QStringList &args, const 
 }
 
 void GitSync::checkGhAuth() {
-    const QString gh = QStandardPaths::findExecutable("gh");
+    const QString gh = findGhExecutable();
     if (gh.isEmpty()) {
         emit ghAuthChecked(false, {});
         return;
@@ -97,7 +213,7 @@ void GitSync::checkGhAuth() {
 void GitSync::connectGitHub(Vault *vault, const QString &repoName) {
     if (m_busy || !vault)
         return;
-    const QString gh = QStandardPaths::findExecutable("gh");
+    const QString gh = findGhExecutable();
     const QString git = QStandardPaths::findExecutable("git");
     if (gh.isEmpty() || git.isEmpty()) {
         emit githubConnected(false, {}, QStringLiteral("Git and GitHub CLI (gh) are required."));
@@ -108,46 +224,66 @@ void GitSync::connectGitHub(Vault *vault, const QString &repoName) {
     m_vault = vault;
     m_locker = std::make_unique<QEventLoopLocker>();
 
+    auto failConnect = [this](const QString &err) {
+        m_busy = false;
+        m_locker.reset();
+        emit githubConnected(false, {}, err);
+    };
+
     runProcess(gh, {"api", "user", "--jq", ".login"}, vault->directory(),
-               [this, gh, vault, repoName](int code, const QString &login, const QString &) {
+               [this, gh, vault, repoName, failConnect](int code, const QString &login, const QString &) {
                    if (code != 0 || login.isEmpty()) {
-                       m_busy = false;
-                       m_locker.reset();
-                       emit githubConnected(false, {}, QStringLiteral("Sign in first with 'gh auth login' in a terminal."));
+                       failConnect(QStringLiteral("Sign in first with 'gh auth login' in a terminal."));
                        return;
                    }
                    const QString fullRepo = login + "/" + repoName;
-                   // Check if the private repo already exists; create it if not.
-                   runProcess(gh, {"repo", "view", fullRepo, "--json", "url", "--jq", ".url"}, vault->directory(),
-                              [this, gh, vault, fullRepo](int viewCode, const QString &existingUrl, const QString &) {
-                                  auto setupRemote = [this, vault](const QString &url) {
-                                      const QString gitUrl = url.endsWith(".git") ? url : (url + ".git");
-                                      ensureGitRepoAndRemote(vault, gitUrl, [this, gitUrl](bool ok, const QString &err) {
-                                          m_busy = false;
-                                          m_locker.reset();
-                                          emit githubConnected(ok, ok ? gitUrl : QString(), err);
+                   auto setupRemote = [this, vault](const QString &url) {
+                       const QString gitUrl = url.endsWith(".git") ? url : (url + ".git");
+                       ensureGitRepoAndRemote(vault, gitUrl, [this, gitUrl](bool ok, const QString &err) {
+                           m_busy = false;
+                           m_locker.reset();
+                           emit githubConnected(ok, ok ? gitUrl : QString(), err);
+                       });
+                   };
+
+                   // Require confirmed private visibility before reusing an existing repo;
+                   // create a new private repo only when GitHub explicitly reports it absent.
+                   verifyGitHubRepoPrivate(
+                       gh, fullRepo, vault->directory(),
+                       [this, gh, vault, fullRepo, setupRemote, failConnect](
+                           RepoVisibilityStatus status, const QString &existingUrl, const QString &err) {
+                           if (status == RepoVisibilityStatus::PrivateConfirmed) {
+                               setupRemote(existingUrl);
+                               return;
+                           }
+                           if (status != RepoVisibilityStatus::NotFound) {
+                               failConnect(err);
+                               return;
+                           }
+
+                           runProcess(gh, {"repo", "create", fullRepo, "--private",
+                                           "--description", "Omaday journal vault"},
+                                      vault->directory(),
+                                      [this, gh, vault, fullRepo, setupRemote, failConnect](
+                                          int createCode, const QString &, const QString &createErr) {
+                                          if (createCode != 0) {
+                                              failConnect(firstErrorLine(createErr, QStringLiteral("Could not create private GitHub repo.")));
+                                              return;
+                                          }
+                                          // Confirm private visibility on the newly created repo before configuring origin.
+                                          verifyGitHubRepoPrivate(
+                                              gh, fullRepo, vault->directory(),
+                                              [setupRemote, failConnect](
+                                                  RepoVisibilityStatus createdStatus, const QString &createdUrl,
+                                                  const QString &verifyErr) {
+                                                  if (createdStatus != RepoVisibilityStatus::PrivateConfirmed) {
+                                                      failConnect(verifyErr);
+                                                      return;
+                                                  }
+                                                  setupRemote(createdUrl);
+                                              });
                                       });
-                                  };
-                                  if (viewCode == 0 && !existingUrl.isEmpty()) {
-                                      setupRemote(existingUrl);
-                                      return;
-                                  }
-                                  runProcess(gh, {"repo", "create", fullRepo, "--private",
-                                                  "--description", "Omaday journal vault"},
-                                             vault->directory(),
-                                             [this, fullRepo, setupRemote](int createCode, const QString &out, const QString &err) {
-                                                 if (createCode != 0) {
-                                                     m_busy = false;
-                                                     m_locker.reset();
-                                                     emit githubConnected(false, {}, firstErrorLine(err, QStringLiteral("Could not create private GitHub repo.")));
-                                                     return;
-                                                 }
-                                                 const QString url = out.startsWith("http")
-                                                     ? out
-                                                     : ("https://github.com/" + fullRepo);
-                                                 setupRemote(url);
-                                             });
-                              });
+                       });
                });
 }
 
@@ -162,11 +298,40 @@ void GitSync::connectRemote(Vault *vault, const QString &remoteUrl) {
     m_busy = true;
     m_vault = vault;
     m_locker = std::make_unique<QEventLoopLocker>();
-    ensureGitRepoAndRemote(vault, cleaned, [this, cleaned](bool ok, const QString &err) {
+
+    auto configure = [this, vault, cleaned] {
+        ensureGitRepoAndRemote(vault, cleaned, [this, cleaned](bool ok, const QString &err) {
+            m_busy = false;
+            m_locker.reset();
+            emit githubConnected(ok, ok ? cleaned : QString(), err);
+        });
+    };
+
+    const QString ghSlug = parseGitHubRepoSlug(cleaned);
+    if (ghSlug.isEmpty()) {
+        configure();
+        return;
+    }
+
+    const QString gh = findGhExecutable();
+    if (gh.isEmpty()) {
         m_busy = false;
         m_locker.reset();
-        emit githubConnected(ok, ok ? cleaned : QString(), err);
-    });
+        emit githubConnected(false, {},
+                             QStringLiteral("GitHub CLI (gh) is required to confirm private visibility for '%1'.").arg(ghSlug));
+        return;
+    }
+
+    verifyGitHubRepoPrivate(gh, ghSlug, vault->directory(),
+                            [this, configure](RepoVisibilityStatus status, const QString &, const QString &err) {
+                                if (status != RepoVisibilityStatus::PrivateConfirmed) {
+                                    m_busy = false;
+                                    m_locker.reset();
+                                    emit githubConnected(false, {}, err);
+                                    return;
+                                }
+                                configure();
+                            });
 }
 
 void GitSync::disconnectRemote(Vault *vault) {
@@ -250,8 +415,10 @@ void GitSync::startSync(Vault *vault, const QString &remoteUrl) {
     m_vault = vault;
     m_locker = std::make_unique<QEventLoopLocker>();
     const QString dir = vault->directory();
+    const QString cleanedRemote = remoteUrl.trimmed();
 
-    ensureGitRepoAndRemote(vault, remoteUrl.trimmed(), [this, git, dir](bool repoOk, const QString &repoErr) {
+    auto runSyncFlow = [this, vault, git, dir, cleanedRemote] {
+    ensureGitRepoAndRemote(vault, cleanedRemote, [this, git, dir](bool repoOk, const QString &repoErr) {
         if (!repoOk) {
             finishSync(false, repoErr);
             return;
@@ -335,6 +502,29 @@ void GitSync::startSync(Vault *vault, const QString &remoteUrl) {
             });
         });
     });
+    };
+
+    // Never push a journal vault to a GitHub repository unless private visibility is confirmed.
+    const QString ghSlug = parseGitHubRepoSlug(cleanedRemote);
+    if (ghSlug.isEmpty()) {
+        runSyncFlow();
+        return;
+    }
+
+    const QString gh = findGhExecutable();
+    if (gh.isEmpty()) {
+        finishSync(false, QStringLiteral("GitHub CLI (gh) is required to confirm private visibility for '%1' before pushing.").arg(ghSlug));
+        return;
+    }
+
+    verifyGitHubRepoPrivate(gh, ghSlug, dir,
+                            [this, runSyncFlow](RepoVisibilityStatus status, const QString &, const QString &err) {
+                                if (status != RepoVisibilityStatus::PrivateConfirmed) {
+                                    finishSync(false, err);
+                                    return;
+                                }
+                                runSyncFlow();
+                            });
 }
 
 void GitSync::finishSync(bool ok, const QString &error) {

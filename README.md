@@ -51,15 +51,15 @@ omarchy bar put io.github.andresmax.omaday --section right
 
 #### Option A: Download a Prebuilt Release (Linux x86_64)
 
-Download `omaday-vX.Y.Z-linux-x86_64.tar.gz` and `SHA256SUMS.txt` from the [GitHub Releases](https://github.com/andresmax/omaday/releases) page, verify the checksum, and extract into `~/.local`:
+Download `omaday-vX.Y.Z-linux-x86_64.tar.gz` from the [GitHub Releases](https://github.com/andresmax/omaday/releases) page, verify its signed GitHub build provenance attestation (which binds the archive to the exact tagged workflow build on `andresmax/omaday`), and extract into `~/.local`:
 
 ```bash
-sha256sum -c SHA256SUMS.txt
+gh attestation verify omaday-vX.Y.Z-linux-x86_64.tar.gz --repo andresmax/omaday
 mkdir -p ~/.local
 tar -xzf omaday-vX.Y.Z-linux-x86_64.tar.gz -C ~/.local
 ```
 
-Make sure `~/.local/bin` is on your `PATH`. Omaday will appear in your Omarchy app launcher (`Super + Space`) and as the `omaday` CLI command.
+If you prefer verifying without `gh`, compare `sha256sum omaday-vX.Y.Z-linux-x86_64.tar.gz` against an independently pinned digest (for example, the digest recorded in the verified GitHub attestation log or workflow run) before extracting. Make sure `~/.local/bin` is on your `PATH`. Omaday will appear in your Omarchy app launcher (`Super + Space`) and as the `omaday` CLI command.
 
 #### Option B: Build from Source
 
