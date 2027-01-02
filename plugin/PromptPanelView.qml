@@ -18,6 +18,7 @@ PanelKeyCatcher {
   property bool locked: false
   property bool writtenToday: false
   property int streak: 0
+  property bool appMissing: false
   property int fixedPromptIndex: -1
   property string appVersion: "0.1.0"
 
@@ -56,6 +57,7 @@ PanelKeyCatcher {
   }
 
   function activateIndex(index) {
+    if (root.appMissing) return
     if (index === 0) root.newEntryRequested()
     else if (index === 1) root.gratitudeRequested()
     else if (index === 2) root.promptRequested(root.currentPromptIndex)
@@ -77,7 +79,7 @@ PanelKeyCatcher {
   }
 
   onMoveRequested: function(dx, dy) {
-    if (dy === 0) return
+    if (root.appMissing || dy === 0) return
     if (!cursorActive) {
       cursorActive = true
       cursorIndex = dy > 0 ? 0 : 2
@@ -87,6 +89,7 @@ PanelKeyCatcher {
   }
 
   onActivateRequested: {
+    if (root.appMissing) return
     if (cursorActive)
       activateIndex(cursorIndex)
     else
@@ -98,7 +101,7 @@ PanelKeyCatcher {
   }
 
   onTextKey: function(t, modifiers) {
-    if (modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+    if (root.appMissing || (modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
       return
     if (t === "1") activateIndex(0)
     else if (t === "2") activateIndex(1)
@@ -196,7 +199,7 @@ PanelKeyCatcher {
           z: 2
           visible: card.showShuffle
           anchors.right: parent.right
-          anchors.rightMargin: -Math.round((width - Style.font.caption) / 2)
+          anchors.rightMargin: -Math.round((shuffleBtn.width - Style.font.caption) / 2)
           anchors.verticalCenter: eyebrowLbl.verticalCenter
           iconText: "󰑐"
           tooltipText: root.strings.t("action.anotherPrompt")
@@ -261,6 +264,7 @@ PanelKeyCatcher {
 
       Text {
         id: openLbl
+        visible: !root.appMissing
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
@@ -282,8 +286,50 @@ PanelKeyCatcher {
       }
     }
 
+    // Notice shown when the companion omaday binary is not installed yet.
+    CursorSurface {
+      visible: root.appMissing
+      width: parent.width
+      implicitHeight: missingCol.implicitHeight + Style.space(20)
+      bordered: true
+      hasCursor: false
+      foreground: root.fg
+      accent: Commons.Color.accent
+
+      Column {
+        id: missingCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: Style.space(12)
+        anchors.rightMargin: Style.space(12)
+        spacing: Style.space(5)
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.strings.t("missing.eyebrow")
+          color: root.faint
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.letterSpacing: 0.8
+        }
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.strings.t("missing.body")
+          color: root.fg
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          wrapMode: Text.Wrap
+        }
+      }
+    }
+
     // 3 journaling entry buttons: blank, gratitude, and random homepage prompt.
     Column {
+      visible: !root.appMissing
       width: parent.width
       spacing: Style.space(8)
 

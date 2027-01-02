@@ -1,30 +1,67 @@
 # Omaday
 
-A fast, native, open-source journal for [Omarchy](https://omarchy.org) — inspired by Day One and Omawrite.
+A fast, native, open-source journal and Omarchy top-bar prompt launcher for [Omarchy](https://omarchy.org) — inspired by Day One and Omawrite.
 
-![Omaday](docs/screenshot.png)
+![Omaday app and Omarchy top-bar plugin](preview.png)
 
 ## Highlights
 
+- **Omarchy top-bar plugin (`io.github.andresmax.omaday`)** — Adds a subtle journal icon to your bar with a daily-entry indicator dot and streak tooltip. Left-click opens a keyboard-friendly journaling prompt launcher (blank entry, daily gratitude, or a shuffleable random prompt); right-click opens the full app.
 - **Native & instant** — Built in C++17 and Qt Quick (Qt 6) to match Omarchy's native app stack. Opens in under a fifth of a second and follows your Omarchy theme (light and dark), live font scale, Hyprland corner rounding, and language automatically.
 - **Calm, distraction-free writing** — Centered Markdown canvas with live formatting, subtle bottom-bar metadata (date picker, `#tags`, word count), and an animated collapsible sidebar (`Ctrl+\`) for focus mode.
 - **Plain files, zero lock-in** — Every entry is stored atomically as a single Markdown file with YAML frontmatter in `~/.local/share/omaday/vault/`.
 - **Optional password encryption** — Client-side vault encryption using `libsodium` (`Argon2id` + `XChaCha20-Poly1305`). Filenames are UUIDs so titles, dates, and tags never leak, and opening Omaday always prompts for your passphrase when encryption is enabled.
 - **Simple sync** — Point your vault at any synced folder (Dropbox, Syncthing, Nextcloud) or connect a private GitHub repository (`omaday-vault`) in one click via `gh` CLI (or any Git remote).
 - **Day One migration** — Import Day One `.json` or `.zip` exports right from Settings → Import (or via the CLI) with automatic deduplication.
-- **Omarchy top-bar plugin (`max.omaday`)** — Adds a subtle journal icon to your bar. Left-click opens a journaling prompt launcher (blank entry, daily gratitude, or a shuffleable random prompt); right-click opens the full app.
 - **Headless CLI** — Scriptable commands (`status`, `quick`, `list`, `import dayone`, `sync`, `unlock`, `lock`) with `--json` output.
 
-## Install
+## Dependencies
 
-### Dependencies (Arch / Omarchy)
+- **Runtime (Arch / Omarchy)**: `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`, `libsodium`, `libsecret`, `libarchive`, `git`
+- **Build from source**: `base-devel`, `cmake`
+- **Optional**: `github-cli` (`gh`) for one-click private GitHub vault sync
+- **Top-bar plugin**: Requires Omarchy 4.5 / 4.6+ and the `omaday` desktop app installed on `PATH` (for example `~/.local/bin/omaday`). The shell plugin itself requires no elevated privileges.
+
+Install Arch / Omarchy dependencies with:
 
 ```bash
 sudo pacman -S --needed base-devel cmake git libarchive libsodium libsecret \
   qt6-base qt6-declarative qt6-svg qt6-wayland
 ```
 
-### Build & Install the App
+## Install
+
+### 1. Install the Omarchy Top-Bar Plugin
+
+Install directly from GitHub via Omarchy's plugin CLI:
+
+```bash
+omarchy plugin add https://github.com/andresmax/omaday --enable
+```
+
+To place it manually on a specific bar section:
+
+```bash
+omarchy bar put io.github.andresmax.omaday --section right
+```
+
+> The bar widget launches the `omaday` desktop app and reads today's streak via `omaday status --json`. Install the desktop app below so clicking prompts opens Omaday.
+
+### 2. Install the Desktop App
+
+#### Option A: Download a Prebuilt Release (Linux x86_64)
+
+Download `omaday-vX.Y.Z-linux-x86_64.tar.gz` and `SHA256SUMS.txt` from the [GitHub Releases](https://github.com/andresmax/omaday/releases) page, verify the checksum, and extract into `~/.local`:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+mkdir -p ~/.local
+tar -xzf omaday-vX.Y.Z-linux-x86_64.tar.gz -C ~/.local
+```
+
+Make sure `~/.local/bin` is on your `PATH`. Omaday will appear in your Omarchy app launcher (`Super + Space`) and as the `omaday` CLI command.
+
+#### Option B: Build from Source
 
 ```bash
 git clone https://github.com/andresmax/omaday.git
@@ -34,23 +71,28 @@ cd omaday
 cmake --install build --prefix ~/.local
 ```
 
-Omaday is now available as `omaday` and in your Omarchy app launcher (`Super + Space`).
+## Usage
 
-To update from source later (app + installed bar plugin):
+### Top-Bar Plugin
 
-```bash
-./bin/update
-```
+- **Left-click** the journal icon to open the prompt panel (`New Entry`, `Gratitude`, or `Random Prompt`).
+- **Right-click** the journal icon to open the full Omaday app.
+- **Keyboard inside the panel**: `1`, `2`, `3` launch a card directly, `R` shuffles the random prompt, `Up`/`Down` and `Enter` navigate and open, and `Esc` closes the panel.
+- A subtle dot appears on the bar icon once you have written an entry today, and hovering shows your current writing streak.
 
-### Install the Top-Bar Plugin (`max.omaday`)
+### Desktop App Keyboard Shortcuts
 
-```bash
-rm -rf ~/.config/omarchy/plugins/max.omaday
-cp -r plugin ~/.config/omarchy/plugins/max.omaday
-omarchy plugin validate ~/.config/omarchy/plugins/max.omaday
-omarchy plugin enable max.omaday
-omarchy bar put max.omaday --section right
-```
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+N` | New entry |
+| `Ctrl+\` | Toggle sidebar (focus mode) |
+| `Alt+Up` / `Alt+Down` | Previous or next entry |
+| `Ctrl+Shift+S` | Sync now (or open Sync settings) |
+| `Ctrl+Shift+D` | Delete entry |
+| `Ctrl+L` | Lock vault |
+| `Ctrl+,` | Open settings |
+| `F1` / `Ctrl+?` | Show or hide shortcuts |
+| `Ctrl+Q` / `Ctrl+W` | Quit |
 
 ## Encryption
 
@@ -83,20 +125,6 @@ omaday import dayone ~/Downloads/DayOneExport.zip
 
 Entries, creation dates, and tags are preserved, Day One Markdown escapes and moment stubs are cleaned up, and re-running an import skips entries already in your vault.
 
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+N` | New entry |
-| `Ctrl+\` | Toggle sidebar (focus mode) |
-| `Alt+Up` / `Alt+Down` | Previous or next entry |
-| `Ctrl+Shift+S` | Sync now (or open Sync settings) |
-| `Ctrl+Shift+D` | Delete entry |
-| `Ctrl+L` | Lock vault |
-| `Ctrl+,` | Open settings |
-| `F1` / `Ctrl+?` | Show or hide shortcuts |
-| `Ctrl+Q` / `Ctrl+W` | Quit |
-
 ## Headless CLI
 
 ```bash
@@ -119,6 +147,40 @@ vault/
     ├── <uuid>.md       # unencrypted Markdown with YAML frontmatter
     └── <uuid>.enc      # encrypted AEAD payload (when encryption is enabled)
 ```
+
+## Updating
+
+Update the Omarchy top-bar plugin:
+
+```bash
+omarchy plugin update io.github.andresmax.omaday
+```
+
+Update a source checkout of the desktop app:
+
+```bash
+git pull --ff-only
+./bin/update
+```
+
+## Removal
+
+Remove the Omarchy top-bar plugin:
+
+```bash
+omarchy plugin remove io.github.andresmax.omaday
+```
+
+Remove the desktop app files installed under `~/.local`:
+
+```bash
+rm -f ~/.local/bin/omaday \
+      ~/.local/share/applications/omaday.desktop \
+      ~/.local/share/icons/hicolor/scalable/apps/omaday.svg
+rm -rf ~/.local/share/licenses/omaday ~/.local/share/omaday/icons
+```
+
+Your journal vault in `~/.local/share/omaday/vault/` is preserved on uninstall. Delete that directory manually only if you also want to erase your local entries.
 
 ## License
 

@@ -1,5 +1,6 @@
 {
   "tooltip.default": "Omaday — klik for at skrive, højreklik for at åbne",
+  "tooltip.missing": "Omaday — installer Omaday-appen for at skrive",
   "tooltip.written": "Omaday — skrevet i dag",
   "tooltip.writtenStreak": {
     "one": "Omaday — %1 dags stime",
@@ -7,6 +8,8 @@
   },
   "action.open": "åbn",
   "action.anotherPrompt": "En anden idé",
+  "missing.eyebrow": "APP PÅKRÆVET",
+  "missing.body": "Installer Omaday-appen fra github.com/andresmax/omaday for at begynde at skrive.",
   "card.blank.eyebrow": "NYT INDLÆG",
   "card.blank.body": "Begynd på en blank side",
   "card.gratitude.eyebrow": "TAKNEMMELIGHED",

@@ -6,7 +6,6 @@ script="$(readlink -f "$0")"
 root="$(cd "$(dirname "$script")/.." && pwd)"
 prefix="${PREFIX:-$HOME/.local}"
 
-git -C "$root" pull --ff-only
 "$root/bin/test"
 cmake --install "$root/build" --prefix "$prefix"
 
@@ -25,10 +24,13 @@ if command -v omarchy-theme-set-icons >/dev/null 2>&1; then
   omarchy-theme-set-icons
 fi
 
-plugin_dir="$HOME/.config/omarchy/plugins/max.omaday"
-if [[ -d "$plugin_dir" ]]; then
+plugin_id="io.github.andresmax.omaday"
+plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
+if [[ -d "$plugin_dir" && ! -d "$plugin_dir/.git" ]]; then
   rm -rf "$plugin_dir"
-  cp -r "$root/plugin" "$plugin_dir"
+  mkdir -p "$plugin_dir"
+  cp "$root/manifest.json" "$plugin_dir/manifest.json"
+  cp -r "$root/plugin" "$plugin_dir/plugin"
   if command -v omarchy >/dev/null 2>&1; then
     omarchy plugin validate "$plugin_dir"
   fi

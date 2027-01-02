@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -11,7 +10,7 @@ import qs.Ui
 // Left-click opens the journaling prompt panel; right-click opens the full Omaday app.
 BarWidget {
   id: root
-  moduleName: "max.omaday"
+  moduleName: "io.github.andresmax.omaday"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -24,6 +23,7 @@ BarWidget {
   property int streak: 0
   property bool locked: false
   property bool encrypted: false
+  property bool appMissing: false
   property int promptIndex: -1
   property string omadayBin: "omaday"
 
@@ -41,8 +41,12 @@ BarWidget {
   }
 
   function launchApp(extraArgs) {
+    if (root.appMissing) {
+      root.opened = true
+      return
+    }
     root.close()
-    const base = Util.shellQuote(root.omadayBin)
+    const base = Commons.Util.shellQuote(root.omadayBin)
     root.bar.run(extraArgs ? (base + " " + extraArgs) : base)
   }
 
@@ -64,9 +68,18 @@ BarWidget {
 
   Process {
     id: statusProc
-    command: [root.omadayBin, "status", "--json"]
+    command: ["sh", "-c", "command -v \"$1\" >/dev/null 2>&1 || exit 127; exec \"$1\" status --json", "_", root.omadayBin]
     stdout: StdioCollector { id: statusOut }
     onExited: function(code) {
+      if (code === 127) {
+        root.appMissing = true
+        root.writtenToday = false
+        root.streak = 0
+        root.locked = false
+        root.encrypted = false
+        return
+      }
+      root.appMissing = false
       if (code !== 0) return
       try {
         const data = JSON.parse(statusOut.text.trim())
@@ -88,9 +101,11 @@ BarWidget {
     bar: root.bar
     text: " "
     labelVisible: false
-    fixedWidth: vertical ? -1 : Style.bar.iconSlot
-    fixedHeight: vertical ? Style.bar.iconSlot : -1
+    fixedWidth: root.vertical ? -1 : Style.bar.iconSlot
+    fixedHeight: root.vertical ? Style.bar.iconSlot : -1
     tooltipText: {
+      if (root.appMissing)
+        return catalog.t("tooltip.missing")
       if (!root.locked && root.writtenToday && root.streak > 0)
         return catalog.tn("tooltip.writtenStreak", root.streak).arg(Commons.I18n.formatNumber(root.streak))
       if (!root.locked && root.writtenToday)
@@ -135,6 +150,7 @@ BarWidget {
       locked: root.locked
       writtenToday: root.writtenToday
       streak: root.streak
+      appMissing: root.appMissing
       fixedPromptIndex: root.promptIndex
       onNewEntryRequested: root.launchNewEntry()
       onGratitudeRequested: root.launchGratitude()

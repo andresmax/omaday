@@ -1,5 +1,6 @@
 {
   "tooltip.default": "Omaday — click to journal, right-click to open",
+  "tooltip.missing": "Omaday — install the Omaday desktop app to journal",
   "tooltip.written": "Omaday — written today",
   "tooltip.writtenStreak": {
     "one": "Omaday — %1 day streak",
@@ -7,6 +8,8 @@
   },
   "action.open": "open",
   "action.anotherPrompt": "Another prompt",
+  "missing.eyebrow": "APP REQUIRED",
+  "missing.body": "Install the Omaday desktop app from github.com/andresmax/omaday to start journaling.",
   "card.blank.eyebrow": "NEW ENTRY",
   "card.blank.body": "Start from a blank page",
   "card.gratitude.eyebrow": "GRATITUDE",

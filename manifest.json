@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
-  "id": "max.omaday",
+  "id": "io.github.andresmax.omaday",
   "name": "Omaday",
   "version": "0.1.0",
-  "author": "max",
+  "author": "Andres Max",
+  "license": "MIT",
   "description": "Journaling prompts and quick entry launcher for the Omarchy bar",
   "kinds": ["bar-widget"],
   "entryPoints": {
-    "barWidget": "BarWidget.qml"
+    "barWidget": "plugin/BarWidget.qml"
   },
   "barWidget": {
     "displayName": "Omaday",
