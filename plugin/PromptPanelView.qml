@@ -20,7 +20,7 @@ PanelKeyCatcher {
   property int streak: 0
   property bool appMissing: false
   property int fixedPromptIndex: -1
-  property string appVersion: "0.1.1"
+  property string appVersion: "0.1.2"
 
   signal newEntryRequested()
   signal gratitudeRequested()
@@ -231,7 +231,7 @@ PanelKeyCatcher {
     anchors.top: parent.top
     spacing: Style.space(10)
 
-    // Quiet header strip: "omaday v0.1.1" on the left, "open" on the right.
+    // Quiet header strip: "omaday v0.1.2" on the left, "open" on the right.
     Item {
       width: parent.width
       implicitHeight: Math.max(brandRow.implicitHeight, openLbl.implicitHeight)

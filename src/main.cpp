@@ -77,13 +77,13 @@ int main(int argc, char *argv[]) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
         QCoreApplication app(argc, argv);
         app.setApplicationName("omaday");
-        app.setApplicationVersion("0.1.1");
+        app.setApplicationVersion("0.1.2");
         return Cli::run(rawArgs);
     }
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("omaday");
-    app.setApplicationVersion("0.1.1");
+    app.setApplicationVersion("0.1.2");
 
     // Matches the window to omaday.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers

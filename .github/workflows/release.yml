@@ -30,9 +30,10 @@ jobs:
             echo "Release workflow must run from a pushed v* tag." >&2
             exit 1
           fi
-          checked_tag="$(git describe --exact-match --tags HEAD)"
-          if [[ "$checked_tag" != "${GITHUB_REF_NAME}" ]]; then
-            echo "Checked-out tag '$checked_tag' does not match ref '${GITHUB_REF_NAME}'." >&2
+          head_sha="$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)"
+          tag_sha="$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")"
+          if [[ "$head_sha" != "$tag_sha" || "$head_sha" != "${GITHUB_SHA}" ]]; then
+            echo "Checked-out commit '$head_sha' does not match tag '${GITHUB_REF_NAME}' ('$tag_sha')." >&2
             exit 1
           fi
 
